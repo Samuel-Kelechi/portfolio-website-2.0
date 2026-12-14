@@ -1,0 +1,114 @@
+---
+import Button from './Button.astro';
+import HeroInsight from './HeroInsight.astro';
+import ProjectStrip from './ProjectStrip.astro';
+---
+
+<section class="hero" aria-labelledby="hero-title">
+	<div class="container hero-inner">
+		<div class="hero-content">
+			<h1 class="hero-title" id="hero-title"><span class="hero-accent">Designing</span> ideas. <span class="hero-accent">Building</span> products</h1>
+			<p class="hero-lede">
+				I'm a Product Designer &amp; Developer focused on transforming complex problems into thoughtful
+				digital experiences through design, technology and experimentation.
+			</p>
+			<div class="hero-actions">
+				<Button icon="chat" aria-haspopup="dialog" data-contact-open>Let’s talk</Button>
+				<Button href="#work" variant="secondary" icon="grid">Explore my work</Button>
+			</div>
+			<HeroInsight />
+		</div>
+	</div>
+	<!-- TEMPORARY placeholder project previews. -->
+	<ProjectStrip label="Project previews (placeholders)" />
+</section>
+
+<style>
+	/* Hero content centered in the available height, with the project strip below. */
+	.hero {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: var(--space-14);
+		min-height: calc(100svh - var(--nav-height));
+		padding-block: var(--space-10);
+	}
+
+	@media (min-width: 48rem) {
+		.hero {
+			gap: var(--space-20);
+		}
+	}
+
+	.hero-inner {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.hero-content {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		width: 100%;
+		max-width: 56rem;
+		text-align: center;
+	}
+
+	/* Display preset 3: 5xl, 6xl from 40rem, 7xl from 48rem */
+	.hero-title {
+		font-size: var(--text-5xl);
+		line-height: var(--leading-display-3);
+		letter-spacing: var(--tracking-display-3);
+		text-wrap: balance;
+	}
+
+	@media (min-width: 40rem) {
+		.hero-title {
+			font-size: var(--text-6xl);
+		}
+	}
+
+	@media (min-width: 48rem) {
+		.hero-title {
+			font-size: var(--text-7xl);
+		}
+	}
+
+	/* Accent words. --accent passes the 3:1 large-text minimum at display sizes in both themes. */
+	.hero-accent {
+		color: var(--accent);
+	}
+
+	.hero-lede {
+		max-width: 36rem;
+		margin-top: var(--space-6);
+		font-size: var(--text-lg);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+
+	.hero-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--space-3);
+		margin-top: var(--space-8);
+	}
+
+	@media (max-width: 39.99rem) {
+		.hero-actions {
+			flex-direction: column;
+			align-items: stretch;
+			width: 100%;
+			max-width: 20rem;
+		}
+
+		.hero-actions :global(.button) {
+			width: 100%;
+		}
+	}
+</style>

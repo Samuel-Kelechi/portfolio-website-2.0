@@ -1,0 +1,70 @@
+---
+// Framed introduction above the lineup: heading and the user's body copy.
+---
+
+<section class="intro" id="work" aria-labelledby="work-title">
+	<div class="intro-frame">
+		<div class="intro-body">
+			<h2 class="intro-title" id="work-title">My Works</h2>
+			<p class="intro-text">
+				A lineup of products I’ve designed with teams, alongside case studies still in development.
+			</p>
+		</div>
+	</div>
+</section>
+
+<style>
+	.intro {
+		position: relative;
+		border-top: var(--border);
+		scroll-margin-top: var(--nav-height);
+	}
+
+	/* Content column with fine side borders, as wide as the page container. */
+	.intro-frame {
+		max-width: var(--content-max);
+		margin-inline: auto;
+		border-inline: var(--border);
+	}
+
+	.intro-body {
+		padding: var(--space-14) var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.intro-body {
+			padding: var(--space-20) var(--space-10);
+		}
+	}
+
+	/* Display preset 2: 4xl, 5xl from 40rem, 6xl from 48rem. */
+	.intro-title {
+		max-width: 48rem;
+		font-size: var(--text-4xl);
+		font-weight: 500;
+		line-height: var(--leading-display-2);
+		letter-spacing: var(--tracking-display-2);
+	}
+
+	@media (min-width: 40rem) {
+		.intro-title {
+			font-size: var(--text-5xl);
+		}
+	}
+
+	@media (min-width: 48rem) {
+		.intro-title {
+			font-size: var(--text-6xl);
+		}
+	}
+
+	/* Same body style as the hero lede and the Background note. */
+	.intro-text {
+		max-width: 36rem;
+		margin-top: var(--space-6);
+		font-size: var(--text-lg);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+</style>

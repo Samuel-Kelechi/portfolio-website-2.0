@@ -1,0 +1,814 @@
+---
+// "Get to know me" section (#about), split into four anchored parts:
+// #background (the heading, the user's introduction, the 02 / Background bar,
+// the user's background copy, and their portrait), #approach, #principles, and
+// #away-from-career. Approach shows the user's five-step product cycle and
+// Principles their six principles as flip cards. Away from career is a
+// placeholder until the user supplies it (see docs/CONTENT_INVENTORY.md).
+// Use only copy the user has given; don't invent personal details.
+import SectionBar from './SectionBar.astro';
+
+// Approach: the user's five-step product cycle. Icons are original inline SVG
+// paths (24 × 24, stroked), drawn in --accent-ink and hidden from screen
+// readers, since each card's heading carries the meaning.
+const cycle = [
+	{
+		title: 'Understand',
+		description:
+			"Every meaningful solution starts with understanding the problem. I take time to explore the context, identify user needs, understand business objectives, and uncover the real challenges worth solving.",
+		// Magnifying glass
+		icon: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/>',
+	},
+	{
+		title: 'Question',
+		description:
+			"I don't take assumptions at face value. I challenge existing ideas, examine different perspectives, identify potential limitations, and ask the uncomfortable questions that could lead to better decisions.",
+		// Question mark
+		icon: '<path d="M8 8a4 4 0 1 1 5.6 3.66c-1 .45-1.6 1.33-1.6 2.4V15"/><path d="M12 19.5h.01"/>',
+	},
+	{
+		title: 'Explore',
+		description:
+			"This is where possibilities take shape. I research, brainstorm, experiment, and explore different approaches, weighing user experience, business value, and technical feasibility before settling on a direction.",
+		// Compass
+		icon: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+	},
+	{
+		title: 'Build',
+		description:
+			"Ideas are only as valuable as their execution. I translate the strongest concepts into thoughtful designs and functional products, paying attention to structure, interactions, usability, and the underlying engineering.",
+		// Code symbol </>
+		icon: '<path d="M7.5 7.5 3 12l4.5 4.5M16.5 7.5 21 12l-4.5 4.5M13.5 5.5l-3 13"/>',
+	},
+	{
+		title: 'Refine',
+		description:
+			"I'm rarely satisfied with simply getting something to work. I review, test, gather feedback, identify friction points, and make deliberate improvements until the experience feels as considered as the original idea.",
+		// Adjustment sliders
+		icon: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+	},
+];
+
+// Principles: the user's six principles, shown as flip cards (title on the
+// front; body and a closing aside on the back). Each card's title and number badge use one of the
+// --principle-* color tokens; the faces themselves are plain theme surfaces.
+const principles = [
+	{
+		title: 'Think critically, always.',
+		body:
+			"I'm naturally curious and rarely take things at face value. I believe good thinking starts with asking better questions, challenging assumptions, and being willing to look beyond the obvious.",
+		aside: "Curiosity killed the cat. Thank God I am human.",
+		color: 'blue',
+	},
+	{
+		title: 'Simplicity & clarity over complexity.',
+		body:
+			"Complex problems don't always need complicated solutions. I value simplicity, thoughtful communication, and the ability to make even the most intricate ideas understandable and accessible.",
+		aside: "If it needs a 40-page manual, we might have a problem.",
+		color: 'coral',
+	},
+	{
+		title: 'Stay on the details.',
+		body:
+			"The little things matter for me. From the logic behind a feature to the smallest interface interaction, I believe attention to detail is what separates something that simply works from something that works exceptionally well.",
+		aside: "It's not OCD. It's quality assurance with personality.",
+		color: 'violet',
+	},
+	{
+		title: 'Stay curious, stay teachable.',
+		body:
+			"There's always something new to learn, unlearn, or reconsider. I value intellectual humility and believe growth comes from remaining open to new perspectives, constructive criticism, and unfamiliar challenges.",
+		aside: "Forever a student. Unfortunately, school is never on break.",
+		color: 'amber',
+	},
+	{
+		title: 'Purpose before polish.',
+		body:
+			"Beautiful work is great, but beauty without purpose is decoration. I believe every design decision, feature, and line of code should have a reason for existing and contribute to a meaningful outcome.",
+		aside: "Lipstick on a pig still makes it a pig. A well-designed pig though.",
+		color: 'magenta',
+	},
+	{
+		title: 'Take ownership.',
+		body:
+			"I believe in taking responsibility beyond my immediate assignments. That means being accountable for decisions, following through on commitments, acknowledging mistakes, and caring about the eventual outcome, not just my part in the process.",
+		aside: "If I break it, I fix it. If I didn't break it, let's investigate it.",
+		color: 'mint',
+	},
+];
+
+const parts = [
+	{ id: 'away-from-career', number: '05', title: 'Away from career' },
+];
+---
+
+<section class="about" id="about" aria-labelledby="about-title">
+	<div class="about-frame">
+		<div class="about-part" id="background">
+			<div class="about-body">
+				<h2 class="about-title" id="about-title">Get to know me</h2>
+				<p class="about-intro">
+					Beyond the pixels, prototypes, and lines of code, here's a little more about my background, how I
+					approach my work, what I believe in, and what keeps me interesting outside the career stuff
+				</p>
+			</div>
+			<!-- Background details: labeled like the lineup below My Works. -->
+			<div class="about-details">
+				<SectionBar as="h3" id="background-title" number="02" title="Background" hint="All of me" />
+				<!-- The user's background copy, with their portrait to the right (stacked below on narrow screens). -->
+				<div class="about-body background-layout">
+					<div class="background-copy">
+						<p>
+							I'm a Product Designer, Developer, and Lawyer with a growing passion for technology,
+							problem-solving, and building meaningful digital experiences.
+						</p>
+						<p>
+							My interests sit at the intersection of design, engineering, law, and business. My legal
+							background has shaped how I think and work, teaching me to question assumptions, examine
+							details, anticipate risks, and approach problems with structure and precision. I bring that
+							same mindset into product building, where even the smallest decisions can have significant
+							implications for the people using a product.
+						</p>
+						<p>
+							Over time, I've found myself drawn to understanding how things work, challenging existing
+							solutions, and exploring better ways to bring ideas to life. From fintech and AI to automation
+							and digital product development, I'm constantly expanding my perspective and the tools I use
+							to create.
+						</p>
+						<p>
+							I see myself as a lifelong learner, an intentional thinker, and someone who enjoys connecting
+							dots across disciplines. Ultimately, I'm driven by the opportunity to turn complex problems
+							into simple, thoughtful, and useful experiences.
+						</p>
+					</div>
+					<figure class="background-portrait">
+						<img
+							src="/images/samuel-kelechi-portrait.jpeg"
+							alt="Portrait of Samuel Kelechi."
+							width="944"
+							height="1035"
+							loading="lazy"
+							decoding="async"
+						/>
+					</figure>
+				</div>
+			</div>
+		</div>
+
+		<!-- Approach: the product cycle as a grid of bordered cards. -->
+		<div class="about-part about-details" id="approach">
+			<SectionBar as="h3" id="approach-title" number="03" title="Approach" hint="My product cycle" />
+			<!-- Each card shows the opening lines of its copy and expands on hover or
+			     click (one at a time); the title is the toggle button. See the script below. -->
+			<ol class="cycle-grid" aria-labelledby="approach-title" data-cycle>
+				{
+					cycle.map((step, index) => (
+						<li class="cycle-card" data-cycle-card>
+							<div class="cycle-card-head">
+								<span class="cycle-icon">
+									<svg
+										viewBox="0 0 24 24"
+										width="20"
+										height="20"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										aria-hidden="true"
+										focusable="false"
+										set:html={step.icon}
+									/>
+								</span>
+								<span class="label cycle-number" aria-hidden="true">
+									{String(index + 1).padStart(2, '0')}
+								</span>
+							</div>
+							<h4 class="cycle-title">
+								<button
+									type="button"
+									class="cycle-toggle"
+									aria-expanded="false"
+									aria-controls={`cycle-${index + 1}-text`}
+									data-cycle-toggle
+								>
+									{step.title}
+								</button>
+							</h4>
+							<p class="cycle-description" id={`cycle-${index + 1}-text`} data-cycle-text>
+								{step.description}
+							</p>
+						</li>
+					))
+				}
+			</ol>
+		</div>
+
+		<!-- Principles: six flip cards. Click, tap, Enter, or Space flips a card; again flips it back. -->
+		<div class="about-part about-details" id="principles">
+			<SectionBar as="h3" id="principles-title" number="04" title="Principles" hint="My torch light" />
+			<div class="about-body">
+				<ol class="principles-grid" aria-labelledby="principles-title">
+					{
+						principles.map((principle, index) => {
+							const n = String(index + 1).padStart(2, '0');
+							return (
+								<li class="principle">
+									<div
+										class="principle-card"
+										style={`--card-color: var(--principle-${principle.color})`}
+										data-flip
+									>
+										<div class="principle-inner">
+											<div class="principle-face principle-front">
+												<span class="label principle-number" aria-hidden="true">
+													{n}
+												</span>
+												<h4 class="principle-title" id={`principle-${n}-title`}>
+													{principle.title}
+												</h4>
+												<span class="label principle-hint" aria-hidden="true">
+													Click to flip the card
+												</span>
+											</div>
+											<div class="principle-face principle-back" id={`principle-${n}-text`} data-flip-back>
+												<span class="label principle-number" aria-hidden="true">
+													{n}
+												</span>
+												<p class="principle-body">{principle.body}</p>
+												<p class="principle-aside">{principle.aside}</p>
+											</div>
+										</div>
+										<button
+											type="button"
+											class="principle-toggle"
+											aria-expanded="false"
+											aria-controls={`principle-${n}-text`}
+											aria-labelledby={`principle-${n}-title`}
+											data-flip-toggle
+										/>
+									</div>
+								</li>
+							);
+						})
+					}
+				</ol>
+			</div>
+		</div>
+
+		{
+			parts.map((part) => (
+				<div class="about-part about-details" id={part.id}>
+					<SectionBar as="h3" id={`${part.id}-title`} number={part.number} title={part.title} />
+					<div class="about-body">
+						<p class="about-note">
+							<span class="label about-tag">Placeholder</span> {part.title} details coming soon.
+						</p>
+					</div>
+				</div>
+			))
+		}
+	</div>
+</section>
+
+<style>
+	.about {
+		position: relative;
+		border-top: var(--border);
+		scroll-margin-top: var(--nav-height);
+	}
+
+	/* Each anchored part lands just below the sticky header. */
+	.about-part {
+		scroll-margin-top: var(--nav-height);
+	}
+
+	/* Content column with fine side borders. Last homepage section, so it closes the frame. */
+	.about-frame {
+		max-width: var(--content-max);
+		margin-inline: auto;
+		border-inline: var(--border);
+		border-bottom: var(--border);
+	}
+
+	.about-body {
+		padding: var(--space-14) var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.about-body {
+			padding: var(--space-20) var(--space-10);
+		}
+	}
+
+	/* Same display preset as the My Works heading. */
+	.about-title {
+		max-width: 48rem;
+		font-size: var(--text-4xl);
+		font-weight: 500;
+		line-height: var(--leading-display-2);
+		letter-spacing: var(--tracking-display-2);
+	}
+
+	@media (min-width: 40rem) {
+		.about-title {
+			font-size: var(--text-5xl);
+		}
+	}
+
+	@media (min-width: 48rem) {
+		.about-title {
+			font-size: var(--text-6xl);
+		}
+	}
+
+	/* The user's introduction: same body style as the My Works copy. */
+	.about-intro {
+		max-width: 36rem;
+		margin-top: var(--space-6);
+		font-size: var(--text-lg);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+
+	/* The label bar sits mid-section, so it needs its own top border. */
+	.about-details {
+		border-top: var(--border);
+	}
+
+	/* Marks the placeholder parts clearly, without relying on color. */
+	.about-tag {
+		display: inline-block;
+		margin-right: var(--space-2);
+		padding: 0 var(--space-2);
+		border: var(--border);
+		background: var(--bg-sunken);
+		font-size: var(--label-size);
+		vertical-align: middle;
+	}
+
+	/* Background: text first, portrait below; side by side from 64rem, text slightly wider. */
+	.background-layout {
+		display: grid;
+		gap: var(--space-10);
+	}
+
+	@media (min-width: 64rem) {
+		.background-layout {
+			grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+			align-items: start;
+			gap: var(--space-12);
+		}
+	}
+
+	.background-copy {
+		max-width: 40rem;
+		font-size: var(--text-lg);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+
+	.background-copy p + p {
+		margin-top: var(--space-6);
+	}
+
+	/* Shown whole at its natural ratio, so the face and hands stay in frame. */
+	.background-portrait {
+		max-width: 28rem;
+		margin: 0;
+		border: var(--border);
+		background: var(--bg-sunken);
+	}
+
+	.background-portrait img {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+
+	/* Approach: product-cycle cards. One column, two from 40rem, three from 64rem.
+	   Each card draws its own right and bottom borders, so an incomplete last row
+	   leaves an empty, unbordered slot. The grid overlaps the next part's top
+	   border by 1px so the last row's borders don't double up. */
+	.cycle-grid {
+		display: grid;
+		grid-template-columns: 1fr;
+		margin: 0 0 calc(var(--border-width) * -1);
+		padding: 0;
+		list-style: none;
+	}
+
+	@media (min-width: 40rem) {
+		.cycle-grid {
+			grid-template-columns: repeat(2, 1fr);
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.cycle-grid {
+			grid-template-columns: repeat(3, 1fr);
+		}
+	}
+
+	.cycle-card {
+		position: relative;
+		padding: var(--space-6);
+		border-bottom: var(--border);
+		background: var(--bg);
+	}
+
+	@media (min-width: 40rem) {
+		.cycle-card {
+			border-right: var(--border);
+		}
+
+		.cycle-card:nth-child(2n) {
+			border-right: 0;
+		}
+	}
+
+	@media (min-width: 48rem) {
+		.cycle-card {
+			padding: var(--space-8);
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.cycle-card:nth-child(2n) {
+			border-right: var(--border);
+		}
+
+		.cycle-card:nth-child(3n) {
+			border-right: 0;
+		}
+	}
+
+	.cycle-card-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-4);
+	}
+
+	/* Small outlined box holding the icon. */
+	.cycle-icon {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: var(--space-10);
+		height: var(--space-10);
+		border: var(--border);
+		color: var(--accent-ink);
+	}
+
+	.cycle-number {
+		color: var(--muted);
+	}
+
+	.cycle-title {
+		margin-top: var(--space-6);
+		font-size: var(--text-2xl);
+		font-weight: 500;
+		line-height: var(--text-2xl-leading);
+		letter-spacing: var(--tracking-display-1);
+	}
+
+	.cycle-description {
+		margin-top: var(--space-2);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	/* The title is the card's toggle. It looks like plain heading text; its
+	   ::after stretches over the whole card so a tap or click anywhere works. */
+	.cycle-toggle {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		letter-spacing: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.cycle-toggle::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+	}
+
+	/* Collapsed (once the script runs, so without JavaScript the full copy shows):
+	   three lines, the last fading out. Expanded: the measured full height. Only
+	   max-height animates; reduced motion makes it instant via the global rule. */
+	[data-cycle-ready] .cycle-description {
+		--cycle-collapsed: calc(var(--leading-relaxed) * 3em);
+		max-height: var(--cycle-collapsed);
+		overflow: hidden;
+		mask-image: linear-gradient(
+			to bottom,
+			#000 calc(100% - var(--leading-relaxed) * 1em),
+			transparent
+		);
+		transition: max-height var(--duration-300) var(--ease-out);
+	}
+
+	[data-cycle-ready] [data-open] .cycle-description {
+		max-height: var(--cycle-full, none);
+		mask-image: none;
+	}
+
+	/* Principles: tall, playing-card-shaped flip cards. One column, two from
+	   40rem, three from 64rem. */
+	.principles-grid {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: var(--space-6);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	@media (min-width: 40rem) {
+		.principles-grid {
+			grid-template-columns: repeat(2, 1fr);
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.principles-grid {
+			grid-template-columns: repeat(3, 1fr);
+			gap: var(--space-8);
+		}
+	}
+
+	.principle {
+		display: flex;
+		justify-content: center;
+	}
+
+	/* 5:7, the proportions of a playing card. Hover (pointer devices only) and
+	   keyboard focus lift the card and add a shadow; neither flips it. */
+	.principle-card {
+		position: relative;
+		width: 100%;
+		max-width: 26rem;
+		aspect-ratio: 5 / 7;
+		container-type: inline-size;
+		perspective: 1600px;
+		transition: transform var(--duration-300) var(--ease-out);
+	}
+
+	@media (hover: hover) {
+		.principle-card:hover {
+			transform: translateY(calc(var(--space) * -1.5));
+		}
+
+		.principle-card:hover .principle-face {
+			border-color: var(--line-strong);
+			box-shadow: 0 var(--space-3) var(--space-8) rgb(0 0 0 / 0.22);
+		}
+	}
+
+	.principle-card:has(.principle-toggle:focus-visible) {
+		transform: translateY(calc(var(--space) * -1.5));
+	}
+
+	/* The flip: both faces sit back to back; the inner layer turns 180°.
+	   With reduced motion the global rule makes it instant. */
+	.principle-inner {
+		position: absolute;
+		inset: 0;
+		transform-style: preserve-3d;
+		transition: transform var(--duration-500) var(--ease-in-out);
+	}
+
+	[data-flipped] .principle-inner {
+		transform: rotateY(180deg);
+	}
+
+	/* Plain theme surface on both faces, with a very quiet static texture; the
+	   card's color (--card-color, one of the --principle-* tokens) is used for
+	   the title, number badges, and back-face body text. */
+	.principle-face {
+		--face-padding: var(--space-6);
+		isolation: isolate;
+		position: absolute;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		padding: var(--face-padding);
+		border: var(--border);
+		background: var(--bg-raised);
+		color: var(--ink);
+		backface-visibility: hidden;
+		-webkit-backface-visibility: hidden;
+		transition:
+			box-shadow var(--duration-300) var(--ease-out),
+			border-color var(--duration-300) var(--ease-out);
+	}
+
+	@media (min-width: 48rem) {
+		.principle-face {
+			--face-padding: var(--space-8);
+		}
+	}
+
+	/* Card texture: the page texture's four marks on its 28px tile, drawn in
+	   --card-texture-color (fainter than the page's) and not animated. It sits
+	   behind the face's content (isolation above keeps it inside the face). */
+	.principle-face::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		pointer-events: none;
+		background-color: var(--card-texture-color);
+		-webkit-mask: var(--card-texture-marks) 0 0 / var(--texture-tile) var(--texture-tile) repeat;
+		mask: var(--card-texture-marks) 0 0 / var(--texture-tile) var(--texture-tile) repeat;
+	}
+
+	/* Back: body copy centered both ways, in the card's color (the same token as
+	   the title, 5.10:1 or more on --bg-raised in both themes). */
+	.principle-back {
+		align-items: center;
+		padding-top: calc(var(--face-padding) + var(--space-10));
+		color: var(--card-color);
+		text-align: center;
+		transform: rotateY(180deg);
+	}
+
+	/* Body centered in the space between the badge and the closing aside. */
+	.principle-back .principle-body {
+		margin-block: auto;
+	}
+
+	/* The closing aside, at the bottom of the back. */
+	.principle-aside {
+		margin-top: var(--space-4);
+		color: var(--muted);
+		font-family: var(--font-serif);
+		font-size: var(--text-lg);
+		font-style: italic;
+		line-height: 1.3;
+		text-wrap: balance;
+	}
+
+	/* Narrow cards (under 22rem wide) use one step smaller text on the back,
+	   so the body and aside fit the fixed card shape. */
+	@container (max-width: 22rem) {
+		.principle-body {
+			font-size: var(--text-sm);
+		}
+
+		.principle-aside {
+			font-size: var(--text-base);
+		}
+	}
+
+	/* Front: title centered in the card; number and hint pinned to the edges.
+	   The number badge sits in the same place on both faces. */
+	.principle-front {
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+	}
+
+	.principle-number {
+		position: absolute;
+		top: var(--face-padding);
+		right: var(--face-padding);
+		padding: var(--space-1) var(--space-2);
+		background: var(--card-color);
+		color: var(--on-principle);
+		font-weight: 700;
+	}
+
+	.principle-title {
+		font-size: var(--text-3xl);
+		font-weight: 500;
+		line-height: var(--leading-display-1);
+		letter-spacing: var(--tracking-display-1);
+		color: var(--card-color);
+		text-wrap: balance;
+	}
+
+	.principle-hint {
+		position: absolute;
+		right: var(--face-padding);
+		bottom: var(--face-padding);
+		left: var(--face-padding);
+		color: var(--muted);
+		text-align: center;
+	}
+
+	.principle-body {
+		line-height: var(--leading-relaxed);
+		text-wrap: pretty;
+	}
+
+	@media (min-width: 80rem) {
+		.principle-body {
+			font-size: var(--text-lg);
+		}
+	}
+
+	/* Invisible button over the whole card: the click, tap, and keyboard target.
+	   Its focus ring outlines the card. */
+	.principle-toggle {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
+	}
+
+	.about-note {
+		max-width: 36rem;
+		font-size: var(--text-lg);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+</style>
+
+<script>
+	// Principle flip cards: the button over each card flips it and flips it back.
+	// aria-expanded reflects the state, and the back face is hidden from screen
+	// readers until the card is flipped.
+	document.querySelectorAll<HTMLElement>('[data-flip]').forEach((card) => {
+		const toggle = card.querySelector<HTMLButtonElement>('[data-flip-toggle]')!;
+		const back = card.querySelector<HTMLElement>('[data-flip-back]')!;
+
+		const setFlipped = (flipped: boolean) => {
+			card.toggleAttribute('data-flipped', flipped);
+			toggle.setAttribute('aria-expanded', String(flipped));
+			back.setAttribute('aria-hidden', String(!flipped));
+		};
+
+		setFlipped(false);
+		toggle.addEventListener('click', () => setFlipped(!card.hasAttribute('data-flipped')));
+	});
+
+	// Product-cycle cards: one expanded at a time.
+	// - Mouse: hovering a card expands it and collapses the others. Leaving the grid
+	//   collapses it again, unless it was clicked open.
+	// - Click, tap, Enter, or Space on a card (its title button) expands it and keeps it
+	//   open; activating it again collapses it. Escape collapses and keeps focus on it.
+	// aria-expanded on each title button reflects the state.
+	const grid = document.querySelector<HTMLElement>('[data-cycle]');
+
+	if (grid) {
+		const cards = [...grid.querySelectorAll<HTMLElement>('[data-cycle-card]')].map((card) => ({
+			card,
+			toggle: card.querySelector<HTMLButtonElement>('[data-cycle-toggle]')!,
+			text: card.querySelector<HTMLElement>('[data-cycle-text]')!,
+		}));
+		let open = -1;
+		let pinned = false;
+
+		// Full text height, so max-height can animate to it.
+		const measure = () => {
+			for (const { text } of cards) text.style.setProperty('--cycle-full', `${text.scrollHeight}px`);
+		};
+
+		const setOpen = (index: number, pin: boolean) => {
+			open = index;
+			pinned = pin;
+			cards.forEach(({ card, toggle }, i) => {
+				card.toggleAttribute('data-open', i === index);
+				toggle.setAttribute('aria-expanded', String(i === index));
+			});
+		};
+
+		measure();
+		new ResizeObserver(measure).observe(grid);
+		document.fonts?.ready.then(measure);
+		grid.setAttribute('data-cycle-ready', '');
+
+		cards.forEach(({ card, toggle }, i) => {
+			card.addEventListener('pointerenter', (event) => {
+				if (event.pointerType === 'mouse' && open !== i) setOpen(i, false);
+			});
+			toggle.addEventListener('click', () => {
+				if (open === i && pinned) setOpen(-1, false);
+				else setOpen(i, true);
+			});
+		});
+
+		grid.addEventListener('pointerleave', (event) => {
+			if (event.pointerType === 'mouse' && !pinned) setOpen(-1, false);
+		});
+
+		grid.addEventListener('keydown', (event) => {
+			if (event.key !== 'Escape' || open < 0) return;
+			const { toggle } = cards[open];
+			setOpen(-1, false);
+			toggle.focus();
+		});
+	}
+</script>

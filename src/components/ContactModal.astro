@@ -1,0 +1,429 @@
+---
+/*
+ * Contact modal, opened by every "Let's talk" button ([data-contact-open]).
+ * A native modal <dialog>: the page behind is inert, Escape closes it, and it
+ * sits in the top layer. Rendered once per page, from Header.astro.
+ *
+ * Send submits the form to Netlify Forms (form "portfolio-contact") with a
+ * URL-encoded POST from the browser to this site; no credentials or email API
+ * are involved. Netlify emails each submission to the recipient set in its
+ * dashboard. "Email me directly" is a mailto: link.
+ */
+import Button from './Button.astro';
+
+const CONTACT_EMAIL = 'samuelkelechinwankwo@gmail.com';
+const mailtoHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Portfolio inquiry')}`;
+---
+
+<dialog class="contact-modal" id="contact-modal" aria-labelledby="contact-modal-title" data-contact-modal>
+	<div class="contact-head">
+		<h2 class="contact-title" id="contact-modal-title">Let’s talk</h2>
+		<button type="button" class="contact-close" aria-label="Close" data-contact-close>
+			<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+				<path d="m4.5 4.5 11 11m0-11-11 11" fill="none" stroke="currentColor" stroke-width="1.5" />
+			</svg>
+		</button>
+	</div>
+
+	<!-- Netlify Forms: detected at deploy from this static HTML. -->
+	<form
+		class="contact-form"
+		name="portfolio-contact"
+		method="POST"
+		data-netlify="true"
+		netlify-honeypot="bot-field"
+		data-contact-form
+	>
+		<input type="hidden" name="form-name" value="portfolio-contact" />
+		<!-- Subject of Netlify's notification email. -->
+		<input type="hidden" name="subject" value="New portfolio inquiry" />
+		<div class="contact-field">
+			<label class="contact-label" for="contact-name">Name/Company</label>
+			<input
+				class="contact-input"
+				id="contact-name"
+				name="name"
+				type="text"
+				required
+				placeholder="your name or company's name"
+				data-contact-required
+			/>
+		</div>
+		<div class="contact-field">
+			<label class="contact-label" for="contact-email">Your email</label>
+			<input
+				class="contact-input"
+				id="contact-email"
+				name="email"
+				type="email"
+				autocomplete="email"
+				spellcheck="false"
+				required
+				placeholder="type in your email or company's email"
+				aria-describedby="contact-email-error"
+				data-contact-required
+				data-contact-email
+			/>
+			<!-- Live region: the message is announced when it appears. Empty while the email is valid. -->
+			<p class="contact-error" id="contact-email-error" aria-live="polite" data-contact-email-error></p>
+		</div>
+		<div class="contact-field">
+			<label class="contact-label" for="contact-services">What service(s) do you need?</label>
+			<textarea
+				class="contact-input contact-textarea"
+				id="contact-services"
+				name="services"
+				rows="5"
+				required
+				placeholder="Describe what service(s) you need"
+				data-contact-required></textarea>
+			<p class="label contact-meta">I’ll get back to you within 48 hrs.</p>
+		</div>
+
+		<!-- Honeypot: hidden from people; Netlify drops submissions that fill it. -->
+		<p hidden>
+			<label>Don’t fill this out if you’re human: <input name="bot-field" tabindex="-1" autocomplete="off" /></label>
+		</p>
+
+		<div class="contact-actions">
+			<Button href={mailtoHref} variant="secondary">Email me directly</Button>
+			<span class="label contact-meta contact-or">or</span>
+			<Button type="submit" disabled data-contact-send>Send</Button>
+		</div>
+		<!-- Result of the last submission, announced politely. Empty until then. -->
+		<p class="contact-status" role="status" data-contact-status></p>
+	</form>
+</dialog>
+
+<script>
+	const modal = document.querySelector<HTMLDialogElement>('[data-contact-modal]');
+	const form = modal?.querySelector<HTMLFormElement>('[data-contact-form]');
+	const send = modal?.querySelector<HTMLButtonElement>('[data-contact-send]');
+	const fields = modal ? [...modal.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-contact-required]')] : [];
+	const email = modal?.querySelector<HTMLInputElement>('[data-contact-email]');
+	const emailError = modal?.querySelector<HTMLElement>('[data-contact-email-error]');
+	const status = modal?.querySelector<HTMLElement>('[data-contact-status]');
+	const EMAIL_MESSAGE = 'Enter a valid email address, like name@example.com.';
+	const SENT_MESSAGE = 'Thanks! Your message has been sent.';
+	const FAILED_MESSAGE = 'Your message couldn’t be sent. Please try again, or use Email me directly.';
+
+	if (modal && form && send && email && emailError && status) {
+		let sending = false;
+		let statusTimer: number | undefined;
+
+		// A result message clears itself after 30 seconds.
+		const setStatus = (message: string, state?: 'success' | 'error') => {
+			window.clearTimeout(statusTimer);
+			if (message) statusTimer = window.setTimeout(() => setStatus(''), 30_000);
+			status.textContent = message;
+			if (state) status.dataset.state = state;
+			else delete status.dataset.state;
+		};
+
+		let opener: HTMLElement | null = null;
+		let pressedBackdrop = false;
+
+		// Send is enabled only when every required field has non-whitespace text
+		// and the browser's own email validation accepts the email.
+		const updateSend = () => {
+			send.disabled = sending || !fields.every((field) => field.value.trim() !== '') || !email.validity.valid;
+		};
+
+		// Email error: shown when the visitor leaves a filled-in, invalid email;
+		// once shown, it clears as soon as the email becomes valid (or empty).
+		const setEmailError = (show: boolean) => {
+			emailError.textContent = show ? EMAIL_MESSAGE : '';
+			if (show) email.setAttribute('aria-invalid', 'true');
+			else email.removeAttribute('aria-invalid');
+		};
+
+		email.addEventListener('blur', () => {
+			setEmailError(email.value.trim() !== '' && !email.validity.valid);
+		});
+
+		email.addEventListener('input', () => {
+			if (email.hasAttribute('aria-invalid') && (email.validity.valid || email.value.trim() === '')) {
+				setEmailError(false);
+			}
+		});
+
+		document.addEventListener('click', (event) => {
+			const trigger = (event.target as Element).closest<HTMLElement>('[data-contact-open]');
+			if (!trigger || modal.open) return;
+			event.preventDefault();
+			opener = trigger;
+			setStatus('');
+			updateSend();
+			modal.showModal();
+			fields[0]?.focus();
+		});
+
+		modal.querySelector('[data-contact-close]')?.addEventListener('click', () => modal.close());
+
+		// Backdrop click: the dialog box itself has no padding, so a click whose
+		// target is the dialog landed on the backdrop. Both press and release must
+		// be there, so a text selection dragged out of a field doesn't close it.
+		modal.addEventListener('pointerdown', (event) => {
+			pressedBackdrop = event.target === modal;
+		});
+		modal.addEventListener('click', (event) => {
+			if (event.target === modal && pressedBackdrop) modal.close();
+			pressedBackdrop = false;
+		});
+
+		// Escape closes the dialog natively; keep it from also reaching the
+		// header's Escape handlers (which would close the mobile menu under it).
+		modal.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape') event.stopPropagation();
+		});
+
+		modal.addEventListener('close', () => {
+			opener?.focus();
+			opener = null;
+		});
+
+		form.addEventListener('input', () => {
+			if (status.dataset.state) setStatus('');
+			updateSend();
+		});
+
+		// Send: post the fields to Netlify Forms. On success, clear the form; on
+		// failure, keep what was typed so the visitor can retry.
+		form.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			if (sending || send.disabled) return;
+			sending = true;
+			updateSend();
+			form.setAttribute('aria-busy', 'true');
+			setStatus('');
+			try {
+				const body = new URLSearchParams(new FormData(form) as unknown as Record<string, string>).toString();
+				const response = await fetch('/', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body,
+				});
+				if (!response.ok) throw new Error(`Status ${response.status}`);
+				form.reset();
+				setEmailError(false);
+				setStatus(SENT_MESSAGE, 'success');
+			} catch {
+				setStatus(FAILED_MESSAGE, 'error');
+			} finally {
+				sending = false;
+				form.removeAttribute('aria-busy');
+				updateSend();
+			}
+		});
+	}
+</script>
+
+<style>
+	/* No page scrolling behind the open modal. The gutter keeps the layout from shifting. */
+	:global(html:has(dialog[data-contact-modal][open])) {
+		overflow: hidden;
+		scrollbar-gutter: stable;
+	}
+
+	/* Centered by the browser's modal positioning (inset 0, margin auto). */
+	.contact-modal {
+		width: min(100% - 2 * var(--gutter), 36rem);
+		max-width: none;
+		max-height: calc(100dvh - 2 * var(--gutter));
+		margin: auto;
+		padding: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		border: var(--border);
+		border-radius: var(--radius);
+		background: var(--bg-raised);
+		color: var(--ink);
+		box-shadow: 0 var(--space-6) var(--space-20) rgb(0 0 0 / 0.3);
+	}
+
+	/* Dimmed, blurred page behind the modal. */
+	.contact-modal::backdrop {
+		background: rgb(0 0 0 / 0.45);
+		-webkit-backdrop-filter: blur(var(--blur-sm, 8px));
+		backdrop-filter: blur(var(--blur-sm, 8px));
+	}
+
+	.contact-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-4);
+		padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
+		border-bottom: var(--border);
+	}
+
+	.contact-title {
+		font-size: var(--text-2xl);
+		font-weight: 500;
+		line-height: var(--leading-display-1);
+		letter-spacing: var(--tracking-display-1);
+	}
+
+	.contact-close {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: var(--space-10);
+		height: var(--space-10);
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius);
+		background: transparent;
+		color: var(--ink);
+		cursor: pointer;
+		transition:
+			background-color var(--duration-invert) linear,
+			color var(--duration-invert) linear;
+	}
+
+	@media (hover: hover) {
+		.contact-close:hover {
+			background: var(--invert-bg);
+			color: var(--invert-fg);
+		}
+	}
+
+	.contact-form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-6);
+		padding: var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.contact-head {
+			padding-left: var(--space-8);
+		}
+
+		.contact-title {
+			font-size: var(--text-3xl);
+		}
+
+		.contact-form {
+			padding: var(--space-8);
+		}
+	}
+
+	.contact-field {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+
+	.contact-label {
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-leading);
+		font-weight: 500;
+		color: var(--ink);
+	}
+
+	/* Fields sit slightly sunken; on focus they rise to --bg with a stronger
+	   border, a soft shadow, and the standard focus ring. */
+	.contact-input {
+		width: 100%;
+		min-height: var(--button-height);
+		margin: 0;
+		padding: var(--space-3) var(--space-4);
+		border: var(--border-strong);
+		border-radius: var(--radius);
+		background: var(--bg-sunken);
+		color: var(--ink);
+		font: inherit;
+		font-size: var(--text-base);
+		line-height: var(--text-base-leading);
+		transition:
+			background-color var(--transition-default),
+			border-color var(--transition-default),
+			box-shadow var(--transition-default);
+	}
+
+	.contact-input::placeholder {
+		color: var(--muted);
+		opacity: 1;
+	}
+
+	.contact-input:focus {
+		border-color: var(--ink);
+		background: var(--bg);
+		box-shadow: 0 var(--space-2) var(--space-6) rgb(0 0 0 / 0.14);
+		outline: var(--focus-width) solid var(--focus-color);
+		outline-offset: var(--focus-offset);
+	}
+
+	/* Small meta text in the shared .label style (Geist Mono, 11px, weight 500,
+	   .15em tracking, uppercase), like the nav items and section bars, in --muted. */
+	.contact-meta {
+		color: var(--muted);
+	}
+
+	/* Invalid email: --danger border (kept while focused) and a message below. */
+	.contact-input[aria-invalid='true'] {
+		border-color: var(--danger);
+	}
+
+	.contact-error {
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-leading);
+		color: var(--danger);
+	}
+
+	.contact-error:empty {
+		display: none;
+	}
+
+	/* Submission result, below the buttons and aligned with them. */
+	.contact-status {
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-leading);
+		color: var(--ink);
+		text-align: right;
+	}
+
+	.contact-status[data-state='success'] {
+		color: var(--success);
+	}
+
+	.contact-status[data-state='error'] {
+		color: var(--danger);
+	}
+
+	.contact-status:empty {
+		display: none;
+	}
+
+	.contact-textarea {
+		min-height: 8rem;
+		resize: vertical;
+	}
+
+	/* Buttons side by side at the bottom right; stacked full width on narrow screens. */
+	.contact-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-3);
+		padding-top: var(--space-2);
+	}
+
+	@media (max-width: 39.99rem) {
+		.contact-actions {
+			flex-direction: column;
+			align-items: stretch;
+		}
+
+		.contact-or {
+			text-align: center;
+		}
+
+		.contact-actions :global(.button) {
+			width: 100%;
+		}
+	}
+</style>

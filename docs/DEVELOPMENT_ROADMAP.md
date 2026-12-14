@@ -23,14 +23,16 @@ Customize the starter `README.md` for this project later.
 
 The user wants step-by-step guidance, including actions they take in each dashboard.
 
-- [ ] Run the dev server and a production build locally (carried over from Phase 2)
-- [ ] Verify that `origin` points to the intended repository and check its contents
-- [ ] Resolve any existing remote history before pushing
-- [ ] Review, commit, and push the initial project
-- [ ] Connect the repository to Netlify
-- [ ] Confirm the build command, publish directory, and Node version
+- [x] Run the dev server locally
+- [ ] Run a production build locally
+- [x] Verify that `origin` points to the intended repository and check its contents
+- [x] Resolve any existing remote history before pushing (none: the remote was empty)
+- [x] Review, commit, and push the initial project
+- [x] Connect the repository to Netlify (reported by the user)
+- [x] Deploy from GitHub through Netlify (reported by the user)
+- [ ] Record the site address, and confirm the build command, publish directory, and Node version
 - [ ] Decide who can view the site while it is unfinished
-- [ ] Run and verify the first deploy
+- [ ] Verify the deployed site
 
 ## Phase 4: Content and design decisions
 
@@ -52,6 +54,8 @@ This work can begin earlier, alongside setup.
 
 ## Phase 6: Review and launch
 
+- [ ] Replace or remove the placeholder project strip below the hero
+- [ ] Replace the placeholder lineup cards in `src/data/projects.ts` and the placeholder pages at `/projects/project-01` to `/projects/project-08` with real projects, or remove them
 - [ ] Check content accuracy, links, and permission to show client work
 - [ ] Check accessibility, performance, and major browsers
 - [ ] Check page metadata and social previews

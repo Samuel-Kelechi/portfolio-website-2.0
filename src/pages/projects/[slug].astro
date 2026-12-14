@@ -1,0 +1,108 @@
+---
+// TEMPORARY placeholder project-detail template. One page per entry in
+// src/data/projects.ts. Kept out of search results until real content exists.
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Header from '../../components/Header.astro';
+import Button from '../../components/Button.astro';
+import { projects, projectTypeLabels, type Project } from '../../data/projects';
+
+export function getStaticPaths() {
+	return projects.map((project) => ({ params: { slug: project.slug }, props: { project } }));
+}
+
+interface Props {
+	project: Project;
+}
+
+const { project } = Astro.props;
+const typeLabel = projectTypeLabels[project.type];
+const backHref = project.type === 'case-study' ? '/#case-studies' : '/#live-projects';
+---
+
+<BaseLayout title={`${project.name} (placeholder)`} noindex textured>
+	<Header />
+	<main id="main" class="project">
+		<div class="project-frame">
+			<div class="project-head">
+				<span class="label project-number">{project.number}</span>
+				<p class="label project-type">{typeLabel}</p>
+			</div>
+			<div class="project-body">
+				<h1 class="project-title">{project.name}</h1>
+				<p class="project-note">
+					This is a placeholder. The project details will be added later.
+				</p>
+				<div class="project-actions">
+					<Button href={backHref} variant="secondary">Back to the lineup</Button>
+				</div>
+			</div>
+		</div>
+	</main>
+</BaseLayout>
+
+<style>
+	.project {
+		padding-block: var(--space-20);
+	}
+
+	.project-frame {
+		max-width: 48rem;
+		margin-inline: auto;
+		border: var(--border);
+		background: var(--bg);
+	}
+
+	@media (max-width: 51.99rem) {
+		.project-frame {
+			margin-inline: var(--gutter);
+		}
+	}
+
+	.project-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-4);
+		padding: var(--space-3) var(--space-6);
+		border-bottom: var(--border);
+	}
+
+	.project-number {
+		padding: var(--space-1) var(--space-2);
+		background: var(--invert-bg);
+		color: var(--invert-fg);
+		font-weight: 700;
+	}
+
+	.project-type {
+		color: var(--muted);
+	}
+
+	.project-body {
+		padding: var(--space-10) var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.project-body {
+			padding: var(--space-14) var(--space-10);
+		}
+	}
+
+	.project-title {
+		font-size: var(--text-5xl);
+		line-height: var(--leading-display-2);
+		letter-spacing: var(--tracking-display-2);
+	}
+
+	.project-note {
+		max-width: 36rem;
+		margin-top: var(--space-6);
+		font-size: var(--text-lg);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	.project-actions {
+		margin-top: var(--space-8);
+	}
+</style>

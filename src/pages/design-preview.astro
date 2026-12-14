@@ -1,0 +1,508 @@
+---
+// Temporary page for reviewing the visual foundation. Remove before launch.
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const colors = [
+	{ token: '--bg', role: 'Background', light: '#f2f1ee', dark: '#121316' },
+	{ token: '--bg-raised', role: 'Raised surface', light: '#faf9f7', dark: '#101014' },
+	{ token: '--bg-sunken', role: 'Sunken surface', light: '#e9e8e4', dark: '#060607' },
+	{ token: '--ink', role: 'Text', light: '#101014', dark: '#f2f1ee' },
+	{ token: '--ink-strong', role: 'Strong text', light: '#000', dark: '#fff' },
+	{ token: '--muted', role: 'Muted text', light: '#1010149e', dark: '#f2f1ee99' },
+	{ token: '--faint', role: 'Faint: decorative or large text only', light: '#1010146b', dark: '#f2f1ee61' },
+	{ token: '--line', role: 'Border', light: '#10101429', dark: '#f2f1ee26' },
+	{ token: '--line-strong', role: 'Strong border', light: '#10101466', dark: '#f2f1ee66' },
+	{ token: '--accent', role: 'Accent: decorative or large text only in light', light: '#2d81ff', dark: '#2d81ff' },
+	{ token: '--accent-ink', role: 'Accent text', light: '#1659c4', dark: '#74aaff' },
+	{ token: '--invert-bg', role: 'Inverted background', light: '#101014', dark: '#fff' },
+	{ token: '--invert-fg', role: 'Inverted text', light: '#f2f1ee', dark: '#0b0b0c' },
+	{ token: '--danger', role: 'Error', light: '#b3261e', dark: '#ff6259' },
+];
+
+const scale = [
+	['xs', '.75rem', '1rem'],
+	['sm', '.875rem', '1.25rem'],
+	['base', '1rem', '1.5rem'],
+	['lg', '1.125rem', '1.75rem'],
+	['xl', '1.25rem', '1.75rem'],
+	['2xl', '1.5rem', '2rem'],
+	['3xl', '1.875rem', '2.25rem'],
+	['4xl', '2.25rem', '2.5rem'],
+	['5xl', '3rem', '1'],
+	['6xl', '3.75rem', '1'],
+	['7xl', '4.5rem', '1'],
+];
+
+const displayPresets = [
+	{ n: 1, size: '--text-4xl', leading: '1.05', tracking: '-0.03em' },
+	{ n: 2, size: '--text-6xl', leading: '1.02', tracking: '-0.035em' },
+	{ n: 3, size: '--text-7xl', leading: '0.98', tracking: '-0.04em' },
+];
+
+const spaces = [1, 2, 3, 4, 6, 8, 10, 14, 20];
+const durations = [
+	['--duration-invert', '.12s linear', 'Hover inversion'],
+	['--duration-default', '.15s', 'Default transition'],
+	['--duration-200', '.2s', ''],
+	['--duration-300', '.3s', ''],
+	['--duration-theme', '.4s', 'Theme change'],
+	['--duration-500', '.5s', ''],
+];
+const sample = 'The quick brown fox jumps over the lazy dog';
+---
+
+<BaseLayout title="Design preview" noindex>
+	<header class="bar">
+		<div class="container bar-inner">
+			<p class="label">Design preview · temporary</p>
+			<div class="theme-switch" role="group" aria-label="Theme">
+				<button type="button" data-set-theme="system">System</button>
+				<button type="button" data-set-theme="light">Light</button>
+				<button type="button" data-set-theme="dark">Dark</button>
+			</div>
+		</div>
+	</header>
+
+	<main class="container">
+		<section>
+			<p class="label muted">Foundation</p>
+			<h1 class="preset-1">Visual foundation</h1>
+			<p class="muted intro">
+				Tokens, fonts, and base styles from docs/DESIGN_SYSTEM.md. Values are the audited reference
+				values. Use Tab to check the focus indicator on the theme buttons and links.
+			</p>
+		</section>
+
+		<section>
+			<h2 class="section-title">Fonts</h2>
+			<div class="rows">
+				<div class="row">
+					<p class="label muted">Archivo · display · weight 620, width 118%</p>
+					<p class="display sample-lg">{sample}</p>
+				</div>
+				<div class="row">
+					<p class="label muted">Archivo width axis · 62%, 100%, 118%, 125% at weight 750</p>
+					<p class="display sample-md" style="font-weight:750;font-stretch:62%">Width 62</p>
+					<p class="display sample-md" style="font-weight:750;font-stretch:100%">Width 100</p>
+					<p class="display sample-md" style="font-weight:750;font-stretch:118%">Width 118</p>
+					<p class="display sample-md" style="font-weight:750;font-stretch:125%">Width 125</p>
+				</div>
+				<div class="row">
+					<p class="label muted">Inter · body · weights 400, 500, 600, 700</p>
+					<p style="font-weight:400">{sample}</p>
+					<p style="font-weight:500">{sample}</p>
+					<p style="font-weight:600">{sample}</p>
+					<p style="font-weight:700">{sample}</p>
+				</div>
+				<div class="row">
+					<p class="label muted">Geist Mono · labels · weights 400, 500, 700</p>
+					<p class="mono" style="font-weight:400">{sample}</p>
+					<p class="mono" style="font-weight:500">{sample}</p>
+					<p class="mono" style="font-weight:700">{sample}</p>
+					<p class="label">Label style · .6875rem · 500 · .15em</p>
+				</div>
+				<div class="row">
+					<p class="label muted">Instrument Serif · accent · regular and italic</p>
+					<p class="serif sample-lg">{sample}</p>
+					<p class="serif sample-lg"><em>{sample}</em></p>
+				</div>
+			</div>
+		</section>
+
+		<section>
+			<h2 class="section-title">Display presets</h2>
+			<p class="muted note">Line height and letter spacing as paired in the reference. Sizes shown at one step each.</p>
+			<div class="rows">
+				{displayPresets.map((p) => (
+					<div class="row">
+						<p class="label muted">Preset {p.n} · line height {p.leading} · tracking {p.tracking}</p>
+						<p
+							class="display"
+							style={`font-size:var(${p.size});line-height:${p.leading};letter-spacing:${p.tracking};color:var(--ink-strong)`}
+						>
+							Display preset {p.n}
+						</p>
+					</div>
+				))}
+			</div>
+		</section>
+
+		<section>
+			<h2 class="section-title">Type scale</h2>
+			<div class="rows">
+				{scale.map(([step, size, leading]) => (
+					<div class="row scale-row">
+						<p class="label muted">{step} · {size} / {leading}</p>
+						<p style={`font-size:var(--text-${step});line-height:var(--text-${step}-leading)`}>Portfolio type</p>
+					</div>
+				))}
+			</div>
+		</section>
+
+		<section>
+			<h2 class="section-title">Colors</h2>
+			<p class="muted note">
+				--faint and the light-theme --accent are below WCAG AA for normal text. Use them for
+				decorative details or large display text only.
+			</p>
+			<div class="swatches">
+				{colors.map((c) => (
+					<div class="swatch">
+						<div class="chip" style={`background:var(${c.token})`}></div>
+						<div class="swatch-text">
+							<p class="mono">{c.token}</p>
+							<p class="muted small">{c.role}</p>
+							<p class="muted small mono">Light {c.light} · Dark {c.dark}</p>
+						</div>
+					</div>
+				))}
+			</div>
+			<div class="text-samples">
+				<p style="color:var(--ink)">Text on background</p>
+				<p class="muted">Muted text on background</p>
+				<p style="color:var(--accent-ink)">Accent text on background</p>
+				<p style="color:var(--danger)">Error text on background</p>
+				<p class="display large-faint">Faint large</p>
+			</div>
+		</section>
+
+		<section>
+			<h2 class="section-title">Borders and surfaces</h2>
+			<div class="boxes">
+				<div class="box">
+					<p class="label muted">--line · 1px</p>
+				</div>
+				<div class="box strong">
+					<p class="label muted">--line-strong · 1px</p>
+				</div>
+				<div class="box raised">
+					<p class="label muted">--bg-raised</p>
+				</div>
+				<div class="box sunken">
+					<p class="label muted">--bg-sunken</p>
+				</div>
+				<a class="box invert" href="#hover-demo" id="hover-demo">
+					<span class="label">Hover or focus to invert · .12s linear</span>
+				</a>
+			</div>
+			<p class="muted note">Corners are square (radius 0). No shadows.</p>
+		</section>
+
+		<section>
+			<h2 class="section-title">Spacing</h2>
+			<p class="muted note">4px base (.25rem).</p>
+			<div class="rows">
+				{spaces.map((n) => (
+					<div class="space-row">
+						<p class="label muted space-name">--space-{n} · {n * 4}px</p>
+						<div class="space-bar" style={`width:var(--space-${n})`}></div>
+					</div>
+				))}
+			</div>
+		</section>
+
+		<section>
+			<h2 class="section-title">Layout and motion</h2>
+			<dl class="facts">
+				<div><dt class="label muted">Content width</dt><dd class="mono">1280px max</dd></div>
+				<div><dt class="label muted">Gutter</dt><dd class="mono">1.5rem, 2.5rem from 48rem</dd></div>
+				<div><dt class="label muted">Nav height</dt><dd class="mono">3rem</dd></div>
+				<div><dt class="label muted">Breakpoints</dt><dd class="mono">40, 48, 64, 80, 96rem</dd></div>
+				<div><dt class="label muted">Easing</dt><dd class="mono">(.4,0,.2,1) · (0,0,.2,1) · (.2,.9,.2,1)</dd></div>
+				{durations.map(([token, value, use]) => (
+					<div><dt class="label muted">{token}</dt><dd class="mono">{value}{use && ` · ${use}`}</dd></div>
+				))}
+			</dl>
+		</section>
+	</main>
+</BaseLayout>
+
+<script>
+	// Temporary theme switch for reviewing both themes.
+	const root = document.documentElement;
+	const buttons = document.querySelectorAll<HTMLButtonElement>('[data-set-theme]');
+
+	function current() {
+		try {
+			return localStorage.getItem('theme') ?? 'system';
+		} catch {
+			return 'system';
+		}
+	}
+
+	function mark() {
+		const active = current();
+		buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setTheme === active)));
+	}
+
+	buttons.forEach((button) => {
+		button.addEventListener('click', () => {
+			const choice = button.dataset.setTheme;
+			root.classList.add('theme-anim');
+			try {
+				if (choice === 'light' || choice === 'dark') {
+					localStorage.setItem('theme', choice);
+					root.dataset.theme = choice;
+				} else {
+					localStorage.removeItem('theme');
+					delete root.dataset.theme;
+				}
+			} catch {}
+			mark();
+			window.setTimeout(() => root.classList.remove('theme-anim'), 400);
+		});
+	});
+
+	mark();
+</script>
+
+<style>
+	.bar {
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		border-bottom: var(--border);
+		background: var(--bg);
+	}
+
+	.bar-inner {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		min-height: var(--nav-height);
+	}
+
+	.theme-switch {
+		display: flex;
+		border: var(--border);
+	}
+
+	.theme-switch button {
+		padding: var(--space-1) var(--space-3);
+		border: 0;
+		border-left: var(--border);
+		background: transparent;
+		color: var(--muted);
+		font-family: var(--font-mono);
+		font-size: var(--label-size);
+		font-weight: var(--label-weight);
+		letter-spacing: var(--label-tracking);
+		text-transform: uppercase;
+		cursor: pointer;
+		transition:
+			background-color var(--duration-invert) linear,
+			color var(--duration-invert) linear;
+	}
+
+	.theme-switch button:first-child {
+		border-left: 0;
+	}
+
+	.theme-switch button[aria-pressed='true'] {
+		background: var(--invert-bg);
+		color: var(--invert-fg);
+	}
+
+	@media (hover: hover) {
+		.theme-switch button:hover {
+			background: var(--invert-bg);
+			color: var(--invert-fg);
+		}
+	}
+
+	section {
+		padding-block: var(--space-14);
+		border-bottom: var(--border);
+	}
+
+	@media (min-width: 48rem) {
+		section {
+			padding-block: var(--space-20);
+		}
+	}
+
+	.preset-1 {
+		margin-top: var(--space-4);
+		font-size: var(--text-3xl);
+		line-height: var(--leading-display-1);
+		letter-spacing: var(--tracking-display-1);
+	}
+
+	@media (min-width: 40rem) {
+		.preset-1 {
+			font-size: var(--text-4xl);
+		}
+	}
+
+	.intro {
+		max-width: 42rem;
+		margin-top: var(--space-4);
+	}
+
+	.section-title {
+		margin-bottom: var(--space-6);
+		font-size: var(--text-2xl);
+		line-height: var(--text-2xl-leading);
+		letter-spacing: var(--tracking-display-1);
+	}
+
+	.muted {
+		color: var(--muted);
+	}
+
+	.small {
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-leading);
+	}
+
+	.note {
+		margin-bottom: var(--space-6);
+	}
+
+	.rows {
+		display: grid;
+		gap: var(--space-6);
+	}
+
+	.row {
+		display: grid;
+		gap: var(--space-2);
+		padding-top: var(--space-4);
+		border-top: var(--border);
+	}
+
+	.sample-lg {
+		font-size: var(--text-3xl);
+		line-height: var(--text-3xl-leading);
+		color: var(--ink-strong);
+	}
+
+	.sample-md {
+		font-size: var(--text-2xl);
+		line-height: var(--text-2xl-leading);
+		color: var(--ink-strong);
+	}
+
+	.scale-row p:last-child {
+		overflow-wrap: anywhere;
+	}
+
+	.swatches {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+		gap: var(--border-width);
+		border: var(--border);
+		background: var(--line);
+	}
+
+	.swatch {
+		display: flex;
+		gap: var(--space-3);
+		padding: var(--space-3);
+		background: var(--bg);
+	}
+
+	.chip {
+		flex: none;
+		width: var(--space-10);
+		height: var(--space-10);
+		border: var(--border-strong);
+	}
+
+	.swatch-text {
+		display: grid;
+		gap: var(--space-1);
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.text-samples {
+		display: grid;
+		gap: var(--space-2);
+		margin-top: var(--space-6);
+	}
+
+	.large-faint {
+		font-size: var(--text-5xl);
+		line-height: var(--text-5xl-leading);
+		color: var(--faint);
+	}
+
+	.boxes {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+		gap: var(--space-4);
+		margin-bottom: var(--space-6);
+	}
+
+	.box {
+		display: flex;
+		align-items: flex-end;
+		min-height: 6rem;
+		padding: var(--space-3);
+		border: var(--border);
+		border-radius: var(--radius);
+	}
+
+	.box.strong {
+		border: var(--border-strong);
+	}
+
+	.box.raised {
+		background: var(--bg-raised);
+	}
+
+	.box.sunken {
+		background: var(--bg-sunken);
+	}
+
+	.box.invert {
+		color: var(--ink);
+		text-decoration: none;
+		transition:
+			background-color var(--duration-invert) linear,
+			color var(--duration-invert) linear;
+	}
+
+	.box.invert:focus-visible {
+		background: var(--invert-bg);
+		color: var(--invert-fg);
+	}
+
+	@media (hover: hover) {
+		.box.invert:hover {
+			background: var(--invert-bg);
+			color: var(--invert-fg);
+		}
+	}
+
+	.space-row {
+		display: grid;
+		grid-template-columns: 12rem 1fr;
+		align-items: center;
+		gap: var(--space-4);
+	}
+
+	.space-bar {
+		height: var(--space-4);
+		background: var(--ink);
+	}
+
+	.facts {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+		gap: var(--space-6);
+		margin: 0;
+	}
+
+	.facts div {
+		display: grid;
+		gap: var(--space-1);
+		padding-top: var(--space-3);
+		border-top: var(--border);
+	}
+
+	.facts dd {
+		margin: 0;
+	}
+</style>

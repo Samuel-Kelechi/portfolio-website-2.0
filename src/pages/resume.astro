@@ -1,0 +1,133 @@
+---
+// Resume page (/resume/). A placeholder until the user supplies the resume.
+//
+// To add the resume later:
+// - PDF: put the file in public/ (e.g. public/resume.pdf) and set `pdfHref`
+//   to its path. A download button and an embedded preview then appear.
+// - Written content: add sections inside the "resume-content" block below,
+//   each with its own SectionBar (e.g. "01 / Experience").
+// Don't invent resume details. Remove `noindex` once real content is in.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Button from '../components/Button.astro';
+import SectionBar from '../components/SectionBar.astro';
+
+const pdfHref: string | undefined = undefined;
+---
+
+<BaseLayout title="Resume" noindex textured>
+	<Header />
+	<main id="main" class="resume">
+		<div class="resume-frame">
+			<div class="resume-body">
+				<h1 class="resume-title">Resume</h1>
+				{
+					pdfHref ? (
+						<div class="resume-actions">
+							<Button href={pdfHref}>Download resume (PDF)</Button>
+						</div>
+					) : (
+						<p class="resume-note">
+							<span class="label resume-tag">Placeholder</span> Resume coming soon.
+						</p>
+					)
+				}
+			</div>
+
+			<div class="resume-content">
+				<SectionBar number="01" title="Resume" />
+				<div class="resume-body">
+					{
+						pdfHref ? (
+							<iframe class="resume-pdf" src={pdfHref} title="Resume (PDF)" loading="lazy" />
+						) : (
+							<p class="resume-note">The full resume will be added here.</p>
+						)
+					}
+				</div>
+			</div>
+		</div>
+	</main>
+</BaseLayout>
+
+<style>
+	.resume {
+		border-top: var(--border);
+	}
+
+	/* Same framed column as the homepage sections. */
+	.resume-frame {
+		max-width: var(--content-max);
+		margin-inline: auto;
+		border-inline: var(--border);
+		border-bottom: var(--border);
+	}
+
+	.resume-body {
+		padding: var(--space-14) var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.resume-body {
+			padding: var(--space-20) var(--space-10);
+		}
+	}
+
+	/* Display preset 2, like the homepage section headings. */
+	.resume-title {
+		font-size: var(--text-4xl);
+		font-weight: 500;
+		line-height: var(--leading-display-2);
+		letter-spacing: var(--tracking-display-2);
+	}
+
+	@media (min-width: 40rem) {
+		.resume-title {
+			font-size: var(--text-5xl);
+		}
+	}
+
+	@media (min-width: 48rem) {
+		.resume-title {
+			font-size: var(--text-6xl);
+		}
+	}
+
+	.resume-note {
+		max-width: 36rem;
+		margin-top: var(--space-6);
+		font-size: var(--text-lg);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	.resume-content .resume-note {
+		margin-top: 0;
+	}
+
+	.resume-tag {
+		display: inline-block;
+		margin-right: var(--space-2);
+		padding: 0 var(--space-2);
+		border: var(--border);
+		background: var(--bg-sunken);
+		font-size: var(--label-size);
+		vertical-align: middle;
+	}
+
+	.resume-actions {
+		margin-top: var(--space-8);
+	}
+
+	.resume-content {
+		border-top: var(--border);
+	}
+
+	.resume-pdf {
+		display: block;
+		width: 100%;
+		height: 80svh;
+		border: var(--border);
+		background: var(--bg-raised);
+	}
+</style>

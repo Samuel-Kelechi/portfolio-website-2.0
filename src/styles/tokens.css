@@ -1,0 +1,231 @@
+/*
+ * Design tokens. Values are the audited ArtCraft reference values recorded in
+ * docs/DESIGN_SYSTEM.md. Change values there first, then here.
+ *
+ * Contrast rule: --faint (both themes) and --accent (light theme) fall below
+ * WCAG AA for normal-sized text. Use them only for decorative details or large
+ * display text. Use --muted or --accent-ink for small secondary text.
+ *
+ * Breakpoints (custom properties can't be used inside media queries):
+ *   40rem, 48rem, 64rem, 80rem, 96rem
+ */
+
+/* Registered so theme changes can transition the color tokens. */
+@property --bg { syntax: "<color>"; inherits: true; initial-value: #f2f1ee; }
+@property --bg-raised { syntax: "<color>"; inherits: true; initial-value: #faf9f7; }
+@property --bg-sunken { syntax: "<color>"; inherits: true; initial-value: #e9e8e4; }
+@property --ink { syntax: "<color>"; inherits: true; initial-value: #101014; }
+@property --ink-strong { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --muted { syntax: "<color>"; inherits: true; initial-value: #1010149e; }
+@property --faint { syntax: "<color>"; inherits: true; initial-value: #1010146b; }
+@property --line { syntax: "<color>"; inherits: true; initial-value: #10101429; }
+@property --line-strong { syntax: "<color>"; inherits: true; initial-value: #10101466; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #2d81ff; }
+@property --accent-ink { syntax: "<color>"; inherits: true; initial-value: #1659c4; }
+@property --invert-bg { syntax: "<color>"; inherits: true; initial-value: #101014; }
+@property --invert-fg { syntax: "<color>"; inherits: true; initial-value: #f2f1ee; }
+@property --danger { syntax: "<color>"; inherits: true; initial-value: #b3261e; }
+
+/* Light theme (default) */
+:root {
+  color-scheme: light;
+  --bg: #f2f1ee;
+  --bg-raised: #faf9f7;
+  --bg-sunken: #e9e8e4;
+  --ink: #101014;
+  --ink-strong: #000;
+  --muted: #1010149e;
+  --faint: #1010146b;
+  --line: #10101429;
+  --line-strong: #10101466;
+  --accent: #2d81ff;
+  --accent-ink: #1659c4;
+  --invert-bg: #101014;
+  --invert-fg: #f2f1ee;
+  --danger: #b3261e;
+  /* Success feedback: the mint from the principle palette below (5.10:1 or
+     more on --bg-raised). A project choice, not a reference value. */
+  --success: #017a54;
+
+  /* Principle card accents (title and number badge), from the reference's
+     lineup palette: the deeper text variants here, the brighter ones in dark
+     mode. Titles are 5.10:1 or more on --bg-raised; badge numbers 5.37:1 or more. */
+  --principle-blue: #1a5bc4;
+  --principle-coral: #b83a24;
+  --principle-violet: #6a3fd6;
+  --principle-amber: #8a5800;
+  --principle-magenta: #b0206c;
+  --principle-mint: #017a54;
+  --on-principle: #fff;
+}
+
+/* Dark theme: chosen explicitly... */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121316;
+  --bg-raised: #101014;
+  --bg-sunken: #060607;
+  --ink: #f2f1ee;
+  --ink-strong: #fff;
+  --muted: #f2f1ee99;
+  --faint: #f2f1ee61;
+  --line: #f2f1ee26;
+  --line-strong: #f2f1ee66;
+  --accent: #2d81ff;
+  --accent-ink: #74aaff;
+  --invert-bg: #fff;
+  --invert-fg: #0b0b0c;
+  --danger: #ff6259;
+  --success: #3fe6ae;
+  --principle-blue: #7fb0ff;
+  --principle-coral: #ff8a70;
+  --principle-violet: #b69cff;
+  --principle-amber: #ffc14d;
+  --principle-magenta: #ff7ab8;
+  --principle-mint: #3fe6ae;
+  --on-principle: #000;
+}
+
+/* ...or from the system setting, unless light was chosen explicitly. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121316;
+    --bg-raised: #101014;
+    --bg-sunken: #060607;
+    --ink: #f2f1ee;
+    --ink-strong: #fff;
+    --muted: #f2f1ee99;
+    --faint: #f2f1ee61;
+    --line: #f2f1ee26;
+    --line-strong: #f2f1ee66;
+    --accent: #2d81ff;
+    --accent-ink: #74aaff;
+    --invert-bg: #fff;
+    --invert-fg: #0b0b0c;
+    --danger: #ff6259;
+    --success: #3fe6ae;
+    --principle-blue: #7fb0ff;
+    --principle-coral: #ff8a70;
+    --principle-violet: #b69cff;
+    --principle-amber: #ffc14d;
+    --principle-magenta: #ff7ab8;
+    --principle-mint: #3fe6ae;
+    --on-principle: #000;
+  }
+}
+
+:root {
+  /* Font families */
+  --font-display: "Archivo", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-serif: "Instrument Serif", Georgia, serif;
+
+  /* Display settings (.font-display in the reference) */
+  --display-weight: 620;
+  --display-stretch: 118%;
+
+  /* Heading line heights and letter spacing, as paired in the reference */
+  --leading-display-1: 1.05;
+  --tracking-display-1: -0.03em;
+  --leading-display-2: 1.02;
+  --tracking-display-2: -0.035em;
+  --leading-display-3: 0.98;
+  --tracking-display-3: -0.04em;
+
+  /* Label (.hud-label in the reference) */
+  --label-size: 0.6875rem;
+  --label-weight: 500;
+  --label-tracking: 0.15em;
+
+  /* Type scale: size and line height */
+  --text-xs: 0.75rem;
+  --text-xs-leading: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm-leading: 1.25rem;
+  --text-base: 1rem;
+  --text-base-leading: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg-leading: 1.75rem;
+  --text-xl: 1.25rem;
+  --text-xl-leading: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl-leading: 2rem;
+  --text-3xl: 1.875rem;
+  --text-3xl-leading: 2.25rem;
+  --text-4xl: 2.25rem;
+  --text-4xl-leading: 2.5rem;
+  --text-5xl: 3rem;
+  --text-5xl-leading: 1;
+  --text-6xl: 3.75rem;
+  --text-6xl-leading: 1;
+  --text-7xl: 4.5rem;
+  --text-7xl-leading: 1;
+
+  /* Spacing: 4px base, with the multiples the reference uses */
+  --space: 0.25rem;
+  --space-1: calc(var(--space) * 1);
+  --space-2: calc(var(--space) * 2);
+  --space-3: calc(var(--space) * 3);
+  --space-4: calc(var(--space) * 4);
+  --space-6: calc(var(--space) * 6);
+  --space-8: calc(var(--space) * 8);
+  --space-10: calc(var(--space) * 10);
+  --space-12: calc(var(--space) * 12);
+  --space-14: calc(var(--space) * 14);
+  --space-20: calc(var(--space) * 20);
+  --space-36: calc(var(--space) * 36);
+
+  /* Layout */
+  --content-max: 1280px;
+  --gutter: var(--space-6); /* 1.5rem, then 2.5rem from 48rem (global.css) */
+  --nav-height: 3rem;
+  --nav-surface: color-mix(in oklab, var(--bg) 95%, transparent);
+  --blur-sm: 8px;
+  --leading-relaxed: 1.625;
+
+  /* Buttons (reference: mono, bold, uppercase, 11px, .12em) */
+  --button-height: 3rem;
+  --button-padding: var(--space-6);
+  --button-size: 0.6875rem;
+  --button-weight: 700;
+  --button-tracking: 0.12em;
+  --hover-opacity: 0.8;
+  --logo-hover-opacity: 0.7;
+
+  /* Borders */
+  --border-width: 1px;
+  --border: var(--border-width) solid var(--line);
+  --border-strong: var(--border-width) solid var(--line-strong);
+  --radius: 0;
+
+  /* Motion */
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-snap: cubic-bezier(0.2, 0.9, 0.2, 1);
+  --duration-default: 0.15s;
+  --duration-invert: 0.12s;
+  --duration-200: 0.2s;
+  --duration-300: 0.3s;
+  --duration-500: 0.5s;
+  --duration-theme: 0.4s;
+  --transition-default: var(--duration-default) var(--ease-in-out);
+
+  /* Surface texture: tiny elongated marks, very low contrast in both themes.
+     A project choice, not a reference value. */
+  --texture-color: color-mix(in oklab, var(--ink) 10%, transparent);
+  --texture-tile: 28px;
+  /* One full orbit of each texture layer (12px radius, so about 1.6px per second). */
+  --texture-orbit-duration: 4s;
+
+  /* Card texture (Principles cards): the same four marks as the page texture,
+     static and fainter, so text on the cards stays easy to read. */
+  --card-texture-color: color-mix(in oklab, var(--ink) 6%, transparent);
+  --card-texture-marks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg fill='%23000'%3E%3Crect x='3' y='4' width='2.6' height='1' rx='.5' transform='rotate(18 4.3 4.5)'/%3E%3Crect x='9' y='18' width='2.6' height='1' rx='.5' transform='rotate(64 10.3 18.5)'/%3E%3Crect x='17' y='8' width='2.6' height='1' rx='.5' transform='rotate(-32 18.3 8.5)'/%3E%3Crect x='22' y='22' width='2.6' height='1' rx='.5' transform='rotate(-8 23.3 22.5)'/%3E%3C/g%3E%3C/svg%3E");
+
+  /* Focus: provisional for this project, not from the reference */
+  --focus-color: var(--ink);
+  --focus-width: 2px;
+  --focus-offset: 2px;
+}

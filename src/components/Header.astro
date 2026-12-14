@@ -1,0 +1,899 @@
+---
+import Button from './Button.astro';
+import ContactModal from './ContactModal.astro';
+
+const isHome = Astro.url.pathname === '/';
+const isResume = Astro.url.pathname.startsWith('/resume');
+const workLinks = [
+	{ href: '/#case-studies', label: 'Case studies' },
+	{ href: '/#live-projects', label: 'Live projects' },
+];
+const aboutLinks = [
+	{ href: '/#background', label: 'Background' },
+	{ href: '/#approach', label: 'Approach' },
+	{ href: '/#principles', label: 'Principles' },
+	{ href: '/#away-from-career', label: 'Away from career' },
+];
+---
+
+<a class="skip-link label" href="#main">Skip to content</a>
+
+<header class="site-header">
+	<div class="bar">
+		<div class="bar-start">
+			<a class="brand" href="/" aria-label="Samuel Kelechi, home">
+				<span class="wordmark display" aria-hidden="true">Samuel Kelechi</span>
+			</a>
+
+			<nav class="primary-nav" aria-label="Main">
+				<ul class="nav-list">
+					<li class="nav-cell">
+						<a class="nav-item label" href="/" aria-current={isHome ? 'page' : undefined}>
+							<span class="nav-chip">Home</span>
+						</a>
+					</li>
+					<li class="nav-cell work" data-dropdown>
+						<button
+							type="button"
+							class="nav-item label"
+							aria-expanded="false"
+							aria-controls="work-menu"
+							data-dropdown-trigger
+						>
+							<span class="nav-chip">
+								Work
+								<svg class="chevron" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+									<path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+								</svg>
+							</span>
+						</button>
+						<ul class="dropdown" id="work-menu" hidden data-dropdown-menu>
+							{workLinks.map((link) => (
+								<li>
+									<a class="dropdown-item label" href={link.href} data-section-link>{link.label}</a>
+								</li>
+							))}
+						</ul>
+					</li>
+					<!--
+						Get to know me: one visual item like Work. Inside one shared chip, the label is a
+						link that scrolls to #about, and the chevron is the button that opens the sections.
+					-->
+					<li class="nav-cell" data-dropdown>
+						<div class="nav-item nav-split label">
+							<span class="nav-chip nav-chip-split">
+								<a class="nav-split-link" href="/#about" data-section-link>Get to know me</a>
+								<button
+									type="button"
+									class="nav-split-toggle"
+									aria-expanded="false"
+									aria-controls="about-menu"
+									aria-label="Get to know me sections"
+									data-dropdown-trigger
+								>
+									<svg class="chevron" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+										<path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+									</svg>
+								</button>
+							</span>
+						</div>
+						<ul class="dropdown" id="about-menu" hidden data-dropdown-menu>
+							{aboutLinks.map((link) => (
+								<li>
+									<a class="dropdown-item label" href={link.href} data-section-link>{link.label}</a>
+								</li>
+							))}
+						</ul>
+					</li>
+					<li class="nav-cell">
+						<a class="nav-item label" href="/resume/" aria-current={isResume ? 'page' : undefined}>
+							<span class="nav-chip">Resume</span>
+						</a>
+					</li>
+					<li class="nav-cell nav-cell-divided">
+						<a class="nav-item label" href="/#playground">
+							<span class="nav-chip">The Playground</span>
+						</a>
+					</li>
+				</ul>
+			</nav>
+		</div>
+
+		<div class="bar-end">
+			<!-- Live clock, always in Lagos time (Africa/Lagos). Not a live region: updates are silent. -->
+			<p class="clock label" data-clock>
+				<span class="visually-hidden">Local time in </span>
+				<span class="clock-place">Lagos, Nigeria</span>
+				<span class="visually-hidden">: </span>
+				<span class="clock-sep" aria-hidden="true">—</span>
+				<time class="clock-time" data-clock-time>--:--</time>
+			</p>
+			<button type="button" class="icon-button" aria-label="Switch to dark theme" data-theme-toggle>
+				<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+					<circle cx="10" cy="10" r="3.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+					<path
+						d="M10 1.5v2.5M10 16v2.5M1.5 10H4M16 10h2.5M4 4l1.75 1.75M14.25 14.25 16 16M4 16l1.75-1.75M14.25 5.75 16 4"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.5"
+						stroke-linecap="square"
+					/>
+				</svg>
+			</button>
+			<Button class="bar-cta" icon="chat" aria-haspopup="dialog" data-contact-open>Let’s talk</Button>
+			<button
+				type="button"
+				class="icon-button menu-toggle"
+				aria-expanded="false"
+				aria-controls="mobile-nav"
+				data-menu-toggle
+			>
+				<span class="visually-hidden" data-menu-label>Open main menu</span>
+				<svg class="icon-open" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+					<path d="M3 6h14M3 10h14M3 14h14" fill="none" stroke="currentColor" stroke-width="1.5" />
+				</svg>
+				<svg class="icon-close" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+					<path d="m4.5 4.5 11 11m0-11-11 11" fill="none" stroke="currentColor" stroke-width="1.5" />
+				</svg>
+			</button>
+		</div>
+	</div>
+
+	<nav class="mobile-nav" id="mobile-nav" aria-label="Main" hidden data-mobile-nav>
+		<ul class="mobile-list">
+			<li>
+				<a class="mobile-item label" href="/" aria-current={isHome ? 'page' : undefined}>Home</a>
+			</li>
+			<li>
+				<p class="mobile-group label" id="mobile-work-label">Work</p>
+				<ul aria-labelledby="mobile-work-label">
+					{workLinks.map((link) => (
+						<li>
+							<a class="mobile-item mobile-sub label" href={link.href} data-section-link>{link.label}</a>
+						</li>
+					))}
+				</ul>
+			</li>
+			<li>
+				<a class="mobile-item label" href="/#about" data-section-link>Get to know me</a>
+				<ul aria-label="Get to know me sections">
+					{aboutLinks.map((link) => (
+						<li>
+							<a class="mobile-item mobile-sub label" href={link.href} data-section-link>{link.label}</a>
+						</li>
+					))}
+				</ul>
+			</li>
+			<li>
+				<a class="mobile-item label" href="/resume/" aria-current={isResume ? 'page' : undefined}>Resume</a>
+			</li>
+			<li>
+				<a class="mobile-item label" href="/#playground">The Playground</a>
+			</li>
+		</ul>
+		<div class="mobile-cta">
+			<Button class="mobile-cta-button" icon="chat" aria-haspopup="dialog" data-contact-open>Let’s talk</Button>
+		</div>
+	</nav>
+</header>
+
+<ContactModal />
+
+<script>
+	const root = document.documentElement;
+
+	/* ---------- Theme toggle ---------- */
+	const themeButton = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+	const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+
+	function effectiveTheme(): 'light' | 'dark' {
+		const set = root.dataset.theme;
+		if (set === 'light' || set === 'dark') return set;
+		return prefersDark.matches ? 'dark' : 'light';
+	}
+
+	function labelThemeButton() {
+		const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+		themeButton?.setAttribute('aria-label', `Switch to ${next} theme`);
+	}
+
+	themeButton?.addEventListener('click', () => {
+		const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+		root.classList.add('theme-anim');
+		root.dataset.theme = next;
+		try {
+			localStorage.setItem('theme', next);
+		} catch {}
+		labelThemeButton();
+		window.setTimeout(() => root.classList.remove('theme-anim'), 400);
+	});
+
+	prefersDark.addEventListener('change', labelThemeButton);
+	labelThemeButton();
+
+	/* ---------- Desktop dropdowns: Work, and Get to know me sections ---------- */
+	document.querySelectorAll<HTMLElement>('[data-dropdown]').forEach((cell) => {
+		const trigger = cell.querySelector<HTMLButtonElement>('[data-dropdown-trigger]');
+		const menu = cell.querySelector<HTMLElement>('[data-dropdown-menu]');
+		if (!trigger || !menu) return;
+
+		const items = () => Array.from(menu.querySelectorAll<HTMLAnchorElement>('a'));
+		let openedByHover = false;
+
+		const isOpen = () => trigger.getAttribute('aria-expanded') === 'true';
+
+		const open = (byHover = false) => {
+			openedByHover = byHover;
+			trigger.setAttribute('aria-expanded', 'true');
+			menu.hidden = false;
+		};
+
+		const close = (returnFocus = false) => {
+			if (!isOpen()) return;
+			openedByHover = false;
+			trigger.setAttribute('aria-expanded', 'false');
+			menu.hidden = true;
+			if (returnFocus) trigger.focus();
+		};
+
+		trigger.addEventListener('click', () => {
+			// A click after a hover-open keeps the menu open instead of closing it.
+			if (isOpen() && openedByHover) {
+				openedByHover = false;
+				return;
+			}
+			if (isOpen()) close();
+			else open();
+		});
+
+		cell.addEventListener('pointerenter', (event) => {
+			if (event.pointerType === 'mouse') open(true);
+		});
+
+		cell.addEventListener('pointerleave', (event) => {
+			if (event.pointerType === 'mouse') close();
+		});
+
+		cell.addEventListener('focusout', (event) => {
+			const next = event.relatedTarget as Node | null;
+			if (!next || !cell.contains(next)) close();
+		});
+
+		trigger.addEventListener('keydown', (event) => {
+			if (event.key === 'ArrowDown') {
+				event.preventDefault();
+				open();
+				items()[0]?.focus();
+			}
+		});
+
+		menu.addEventListener('keydown', (event) => {
+			const list = items();
+			const index = list.indexOf(document.activeElement as HTMLAnchorElement);
+			if (event.key === 'ArrowDown') {
+				event.preventDefault();
+				list[(index + 1) % list.length]?.focus();
+			} else if (event.key === 'ArrowUp') {
+				event.preventDefault();
+				list[(index - 1 + list.length) % list.length]?.focus();
+			}
+		});
+
+		menu.addEventListener('click', (event) => {
+			if ((event.target as Element).closest('a')) close();
+		});
+
+		document.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape' && isOpen()) {
+				close(cell.contains(document.activeElement));
+			}
+		});
+	});
+
+	/* ---------- Lagos clock ---------- */
+	// Always Lagos time, from the IANA zone, never the visitor's device zone.
+	const clockTime = document.querySelector<HTMLTimeElement>('[data-clock-time]');
+
+	if (clockTime) {
+		const format = new Intl.DateTimeFormat('en-GB', {
+			timeZone: 'Africa/Lagos',
+			hour: '2-digit',
+			minute: '2-digit',
+			hourCycle: 'h23',
+		});
+		let clockTimer = 0;
+
+		const renderClock = () => {
+			const text = format.format(new Date());
+			clockTime.textContent = text;
+			clockTime.dateTime = text;
+		};
+
+		// Tick just after each minute boundary, so the display is never a minute behind.
+		const scheduleClock = () => {
+			window.clearTimeout(clockTimer);
+			const msToNextMinute = 60_000 - (Date.now() % 60_000) + 50;
+			clockTimer = window.setTimeout(() => {
+				renderClock();
+				scheduleClock();
+			}, msToNextMinute);
+		};
+
+		renderClock();
+		scheduleClock();
+
+		// Background tabs throttle timers, so refresh as soon as the tab is visible again.
+		document.addEventListener('visibilitychange', () => {
+			if (document.visibilityState === 'visible') {
+				renderClock();
+				scheduleClock();
+			}
+		});
+	}
+
+	/* ---------- Section links (Work, Get to know me): smooth scroll to homepage sections ---------- */
+	// Without JavaScript the links are plain /#id links, so they still work.
+	// The target's scroll-margin-top keeps it clear of the sticky header.
+	const PENDING_KEY = 'pending-section';
+	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+	const onHomepage = () => window.location.pathname === '/';
+
+	function scrollToSection(target: HTMLElement) {
+		target.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
+		// Move keyboard focus there too, as a normal in-page link would, without a focus ring.
+		if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+		target.focus({ preventScroll: true });
+	}
+
+	function setHash(id: string) {
+		const url = `${window.location.pathname}${window.location.search}#${id}`;
+		if (window.location.hash === `#${id}`) history.replaceState(null, '', url);
+		else history.pushState(null, '', url);
+	}
+
+	document.querySelectorAll<HTMLAnchorElement>('[data-section-link]').forEach((link) => {
+		link.addEventListener('click', (event) => {
+			if (event.defaultPrevented || event.button !== 0) return;
+			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			const id = new URL(link.href).hash.slice(1);
+			if (!id) return;
+
+			if (onHomepage()) {
+				const target = document.getElementById(id);
+				if (!target) return;
+				event.preventDefault();
+				setHash(id);
+				scrollToSection(target);
+				return;
+			}
+
+			// From another page: load the homepage at the top, then scroll once it's ready.
+			try {
+				sessionStorage.setItem(PENDING_KEY, id);
+			} catch {
+				return; // No storage: fall back to the plain /#id link.
+			}
+			event.preventDefault();
+			window.location.assign('/');
+		});
+	});
+
+	if (onHomepage()) {
+		let pending: string | null = null;
+		try {
+			pending = sessionStorage.getItem(PENDING_KEY);
+			sessionStorage.removeItem(PENDING_KEY);
+		} catch {}
+
+		const target = pending ? document.getElementById(pending) : null;
+		if (pending && target) {
+			const run = () =>
+				requestAnimationFrame(() => {
+					history.replaceState(null, '', `/#${pending}`);
+					scrollToSection(target);
+				});
+			// Wait for fonts and images so the layout has settled before measuring.
+			if (document.readyState === 'complete') run();
+			else window.addEventListener('load', run, { once: true });
+		}
+	}
+
+	/* ---------- Mobile menu ---------- */
+	const menuToggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
+	const mobileNav = document.querySelector<HTMLElement>('[data-mobile-nav]');
+	const menuLabel = document.querySelector<HTMLElement>('[data-menu-label]');
+	const desktop = window.matchMedia('(min-width: 64rem)');
+
+	if (menuToggle && mobileNav) {
+		const setMobile = (open: boolean, returnFocus = false) => {
+			menuToggle.setAttribute('aria-expanded', String(open));
+			mobileNav.hidden = !open;
+			if (menuLabel) menuLabel.textContent = open ? 'Close main menu' : 'Open main menu';
+			if (!open && returnFocus) menuToggle.focus();
+		};
+
+		menuToggle.addEventListener('click', () => {
+			setMobile(menuToggle.getAttribute('aria-expanded') !== 'true');
+		});
+
+		mobileNav.addEventListener('click', (event) => {
+			if ((event.target as Element).closest('a')) setMobile(false);
+		});
+
+		document.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape' && !mobileNav.hidden) setMobile(false, true);
+		});
+
+		desktop.addEventListener('change', (event) => {
+			if (event.matches) setMobile(false);
+		});
+	}
+</script>
+
+<style>
+	/* Sections focused by a Work link take focus without showing a ring. */
+	:global([id][tabindex='-1']:focus) {
+		outline: none;
+	}
+
+	.skip-link {
+		position: absolute;
+		top: var(--space-2);
+		left: var(--space-2);
+		z-index: 100;
+		padding: var(--space-2) var(--space-3);
+		background: var(--invert-bg);
+		color: var(--invert-fg);
+		text-decoration: none;
+		transform: translateY(-200%);
+	}
+
+	.skip-link:focus-visible {
+		transform: none;
+	}
+
+	.site-header {
+		position: sticky;
+		top: 0;
+		z-index: 50;
+		border-bottom: var(--border);
+		background: var(--nav-surface);
+		-webkit-backdrop-filter: blur(var(--blur-sm));
+		backdrop-filter: blur(var(--blur-sm));
+	}
+
+	.bar {
+		display: flex;
+		align-items: stretch;
+		justify-content: space-between;
+		min-height: var(--nav-height);
+	}
+
+	.bar-start,
+	.bar-end {
+		display: flex;
+		align-items: stretch;
+		min-width: 0;
+	}
+
+	/* The name and navigation never shrink; the clock gives way instead. */
+	.bar-start {
+		flex-shrink: 0;
+	}
+
+	/* Name wordmark */
+	.wordmark {
+		font-size: var(--text-lg);
+		line-height: 1;
+		letter-spacing: var(--tracking-display-1);
+		color: var(--ink-strong);
+		white-space: nowrap;
+	}
+
+	/* Logo cell */
+	.brand {
+		display: flex;
+		align-items: center;
+		padding-inline: var(--space-4);
+		border-right: var(--border);
+		text-decoration: none;
+		transition: opacity var(--transition-default);
+	}
+
+	@media (min-width: 40rem) {
+		.brand {
+			padding-inline: calc(var(--space) * 5);
+		}
+	}
+
+	@media (hover: hover) {
+		.brand:hover {
+			opacity: var(--logo-hover-opacity);
+		}
+	}
+
+	/* Desktop navigation */
+	.primary-nav {
+		display: none;
+	}
+
+	@media (min-width: 64rem) {
+		.primary-nav {
+			display: flex;
+		}
+	}
+
+	.nav-list {
+		display: flex;
+		align-items: stretch;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	/* Home, Work, and Get to know me form one borderless group, spaced by the
+	   items' side padding. A single divider separates The Playground. */
+	.nav-cell {
+		position: relative;
+		display: flex;
+		align-items: stretch;
+	}
+
+	.nav-cell-divided {
+		border-left: var(--border);
+	}
+
+	.nav-item {
+		display: flex;
+		align-items: center;
+		padding-inline: calc(var(--space) * 2.5);
+		border: 0;
+		background: none;
+		color: var(--muted);
+		text-decoration: none;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.nav-chip {
+		display: flex;
+		align-items: center;
+		gap: calc(var(--space) * 1.5);
+		padding: calc(var(--space) * 0.5) calc(var(--space) * 1.5);
+		transition:
+			background-color var(--duration-invert) linear,
+			color var(--duration-invert) linear;
+	}
+
+	/*
+	 * Get to know me: one chip, like Work's, holding a link and a chevron button.
+	 * The chip's padding moves onto the two controls, so the whole chip is clickable
+	 * and the label-to-chevron spacing matches Work's gap.
+	 */
+	.nav-split {
+		cursor: default;
+	}
+
+	.nav-chip-split {
+		gap: 0;
+		padding: 0;
+	}
+
+	.nav-split-link,
+	.nav-split-toggle {
+		display: flex;
+		align-items: center;
+		align-self: stretch;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		letter-spacing: inherit;
+		text-decoration: none;
+		text-transform: inherit;
+		cursor: pointer;
+	}
+
+	.nav-split-link {
+		padding: calc(var(--space) * 0.5) 0 calc(var(--space) * 0.5) calc(var(--space) * 1.5);
+	}
+
+	.nav-split-toggle {
+		padding: calc(var(--space) * 0.5) calc(var(--space) * 1.5);
+	}
+
+	/* Open: the whole chip inverts, as Work's does. */
+	.nav-split:has([aria-expanded='true']) .nav-chip {
+		background: var(--invert-bg);
+		color: var(--invert-fg);
+	}
+
+	.nav-item[aria-current='page'] {
+		color: var(--ink);
+	}
+
+	/* Current page: a thicker underline with a little space below the text. */
+	.nav-item[aria-current='page'] .nav-chip {
+		text-decoration: underline 2px var(--ink);
+		text-underline-offset: 0.45em;
+	}
+
+	.nav-item[aria-expanded='true'] .nav-chip {
+		background: var(--invert-bg);
+		color: var(--invert-fg);
+	}
+
+	@media (hover: hover) {
+		.nav-item:hover {
+			color: var(--ink);
+		}
+
+		.nav-item:hover .nav-chip {
+			background: var(--invert-bg);
+			color: var(--invert-fg);
+		}
+
+		/* Keep the current-page underline visible on the inverted hover fill. */
+		.nav-item[aria-current='page']:hover .nav-chip {
+			text-decoration-color: currentColor;
+		}
+	}
+
+	.chevron {
+		transition: transform var(--transition-default);
+	}
+
+	[aria-expanded='true'] .chevron {
+		transform: rotate(180deg);
+	}
+
+	/* Work dropdown */
+	.dropdown {
+		position: absolute;
+		top: 100%;
+		left: -1px;
+		min-width: 14rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		border: var(--border);
+		background: var(--bg);
+	}
+
+	.dropdown[hidden] {
+		display: none;
+	}
+
+	.dropdown li + li {
+		border-top: var(--border);
+	}
+
+	.dropdown-item {
+		display: block;
+		padding: var(--space-3) var(--space-4);
+		color: var(--muted);
+		text-decoration: none;
+		transition:
+			background-color var(--duration-invert) linear,
+			color var(--duration-invert) linear;
+	}
+
+	.dropdown-item:focus-visible {
+		outline-offset: calc(var(--focus-width) * -1);
+	}
+
+	@media (hover: hover) {
+		.dropdown-item:hover {
+			background: var(--invert-bg);
+			color: var(--invert-fg);
+		}
+	}
+
+	/*
+	 * Lagos clock, beside the theme toggle. Stacked (place over time) where the bar
+	 * is tight: below 40rem, where it also uses smaller type and lets the place wrap,
+	 * and from 64rem to 80rem, where the desktop navigation is showing. One line
+	 * otherwise. It shrinks before anything else in the bar does.
+	 */
+	.clock {
+		display: grid;
+		flex: 0 1 auto;
+		align-content: center;
+		justify-items: end;
+		min-width: 0;
+		padding-inline: var(--space-2);
+		border-left: var(--border);
+		color: var(--muted);
+		font-size: 0.625rem;
+		letter-spacing: 0.08em;
+		line-height: 1.15;
+		text-align: right;
+	}
+
+	.clock-sep {
+		display: none;
+	}
+
+	.clock-time {
+		color: var(--ink);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
+	@media (min-width: 40rem) {
+		.clock {
+			display: flex;
+			align-items: center;
+			gap: var(--space-2);
+			padding-inline: var(--space-4);
+			font-size: var(--label-size);
+			letter-spacing: var(--label-tracking);
+			white-space: nowrap;
+		}
+
+		.clock-sep {
+			display: inline;
+		}
+	}
+
+	@media (min-width: 64rem) and (max-width: 79.99rem) {
+		.clock {
+			display: grid;
+			gap: 0;
+			line-height: var(--text-xs-leading);
+		}
+
+		.clock-sep {
+			display: none;
+		}
+	}
+
+	/*
+	 * Small phones: make room for the clock without overlapping the name
+	 * (measured: at 320px the clock overlapped the wordmark by 32px).
+	 * Below 24rem: slimmer icon buttons, brand padding, and clock padding.
+	 */
+	@media (max-width: 23.99rem) {
+		.brand {
+			padding-inline: var(--space-3);
+		}
+
+		.clock {
+			padding-inline: var(--space-1);
+		}
+
+		/* Extra class: the base .icon-button rule comes later in this file. */
+		.bar-end .icon-button {
+			width: var(--space-10);
+		}
+	}
+
+	/* 64rem to 80rem: the desktop navigation needs slimmer item padding to fit. */
+	@media (min-width: 64rem) and (max-width: 79.99rem) {
+		.nav-item {
+			padding-inline: calc(var(--space) * 1.5);
+		}
+
+	}
+
+	/* Theme and menu buttons */
+	.icon-button {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: var(--space-12);
+		padding: 0;
+		border: 0;
+		border-left: var(--border);
+		background: none;
+		color: var(--muted);
+		cursor: pointer;
+		transition:
+			background-color var(--duration-invert) linear,
+			color var(--duration-invert) linear;
+	}
+
+	@media (hover: hover) {
+		.icon-button:hover {
+			background: var(--invert-bg);
+			color: var(--invert-fg);
+		}
+	}
+
+	.menu-toggle .icon-close,
+	.menu-toggle[aria-expanded='true'] .icon-open {
+		display: none;
+	}
+
+	.menu-toggle[aria-expanded='true'] .icon-close {
+		display: block;
+	}
+
+	@media (min-width: 64rem) {
+		.menu-toggle {
+			display: none;
+		}
+	}
+
+	/* "Let's talk" in the bar: full height, hidden on the narrowest screens */
+	.site-header :global(.bar-cta) {
+		display: none;
+		min-height: 0;
+		padding-inline: calc(var(--space) * 5);
+		border-left: var(--border);
+	}
+
+	@media (min-width: 40rem) {
+		.site-header :global(.bar-cta) {
+			display: inline-flex;
+		}
+	}
+
+	/* Mobile navigation panel */
+	.mobile-nav {
+		max-height: calc(100svh - var(--nav-height));
+		overflow-y: auto;
+		border-top: var(--border);
+	}
+
+	.mobile-nav[hidden] {
+		display: none;
+	}
+
+	@media (min-width: 64rem) {
+		.mobile-nav {
+			display: none;
+		}
+	}
+
+	.mobile-list,
+	.mobile-list ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.mobile-list > li {
+		border-bottom: var(--border);
+	}
+
+	.mobile-item {
+		display: block;
+		padding: var(--space-4) var(--gutter);
+		color: var(--muted);
+		text-decoration: none;
+	}
+
+	.mobile-item[aria-current='page'] {
+		color: var(--ink);
+	}
+
+	.mobile-item:focus-visible {
+		outline-offset: calc(var(--focus-width) * -1);
+	}
+
+	.mobile-group {
+		padding: var(--space-4) var(--gutter) var(--space-2);
+		color: var(--ink);
+	}
+
+	.mobile-sub {
+		padding-left: calc(var(--gutter) + var(--space-4));
+	}
+
+	@media (hover: hover) {
+		.mobile-item:hover {
+			background: var(--invert-bg);
+			color: var(--invert-fg);
+		}
+	}
+
+	.mobile-cta {
+		padding: var(--space-4) var(--gutter);
+	}
+
+	.mobile-nav :global(.mobile-cta-button) {
+		width: 100%;
+	}
+</style>

@@ -1,0 +1,50 @@
+/*
+ * Self-hosted fonts. Each comes from its official source, under the
+ * SIL Open Font License 1.1; the license sits next to each file.
+ * Sources and evidence: docs/DESIGN_SYSTEM.md, "Font sources and licenses".
+ */
+
+/* Archivo: display and headings. Axes verified in the file: wght 100–900, wdth 62–125. */
+@font-face {
+  font-family: "Archivo";
+  src: url("/fonts/archivo/Archivo-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Inter: body text. Weight range 100–900. */
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Geist Mono: labels and metadata. Weight range 100–900. */
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Instrument Serif: occasional accent. Static weight 400, regular and italic. */
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/instrument-serif/InstrumentSerif-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/instrument-serif/InstrumentSerif-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}

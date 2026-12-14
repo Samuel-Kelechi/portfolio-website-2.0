@@ -1,0 +1,266 @@
+---
+// TEMPORARY: placeholder project previews. Replace with real project previews
+// (see docs/CONTENT_INVENTORY.md) before launch.
+// Motion: the cards drift left to right in a seamless CSS loop, using a second,
+// screen-reader-hidden copy of the list. With reduced motion the strip is static.
+
+interface Props {
+	/** Accessible name for the strip. */
+	label?: string;
+}
+
+const { label = 'Project previews (placeholders)' } = Astro.props;
+
+// One abstract placeholder icon per placeholder project in src/data/projects.ts
+// (01–04 case studies, 05–08 live projects). Not project logos.
+import { projects as allProjects, projectTypeLabels } from '../data/projects';
+
+const marks = ['circle', 'square', 'bars', 'ring', 'diagonal', 'grid', 'arc', 'dot'] as const;
+const projects = allProjects.map((project, i) => ({
+	mark: marks[i % marks.length],
+	type: project.type,
+	iconLabel: `${project.name}, ${projectTypeLabels[project.type].toLowerCase()}: placeholder icon`,
+}));
+---
+
+<div class="strip" role="region" aria-label={label} tabindex="0" style={`--count: ${projects.length}`}>
+	<div class="track">
+		{[false, true].map((isClone) => (
+			<ul class:list={['frames', { 'frames--clone': isClone }]} role="list" aria-hidden={isClone ? 'true' : undefined}>
+				{projects.map((project) => (
+					<li class="frame">
+						<div class="shot">
+							<div
+								class:list={['mark', `mark--${project.mark}`, `mark-type--${project.type}`]}
+								role="img"
+								aria-label={project.iconLabel}
+							></div>
+						</div>
+					</li>
+				))}
+			</ul>
+		))}
+	</div>
+</div>
+
+<style>
+	/* Film strip: full-width band with sprocket-like edges, scrollable on its own axis. */
+	.strip {
+		--frame-width: calc(var(--space) * 28);
+		--sprocket: calc(var(--space) * 2);
+		--fade: var(--space-12);
+
+		position: relative;
+		width: 100%;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scroll-snap-type: x proximity;
+		scrollbar-width: none;
+		border-block: var(--border);
+		background:
+			repeating-linear-gradient(to right, var(--line) 0 var(--sprocket), transparent var(--sprocket) calc(var(--sprocket) * 3)) top / 100% var(--sprocket) no-repeat,
+			repeating-linear-gradient(to right, var(--line) 0 var(--sprocket), transparent var(--sprocket) calc(var(--sprocket) * 3)) bottom / 100% var(--sprocket) no-repeat,
+			var(--bg-sunken);
+		/* Restrained static fade at the left and right edges (3rem each). */
+		-webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+		mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+	}
+
+	.strip::-webkit-scrollbar {
+		display: none;
+	}
+
+	.strip:focus-visible {
+		outline-offset: calc(var(--focus-width) * -1);
+	}
+
+	/*
+	 * Track: one flex row spanning the full strip. The first and last cards sit at the
+	 * inner edges (just inside the edge fade), and the remaining space is shared evenly.
+	 * When the strip is narrower than the cards need, the track keeps the minimum gap
+	 * and scrolls within the strip; the page never scrolls sideways.
+	 */
+	.track {
+		display: flex;
+	}
+
+	.frames {
+		display: flex;
+		flex: none;
+		justify-content: space-between;
+		gap: var(--space-4);
+		width: 100%;
+		min-width: max-content;
+		margin: 0;
+		padding: calc(var(--sprocket) + var(--space-3)) var(--fade);
+		list-style: none;
+	}
+
+	/* The copy exists only for the moving loop. */
+	.frames--clone {
+		display: none;
+	}
+
+	/*
+	 * Moving loop, only when the visitor hasn't asked for reduced motion.
+	 * Each list is exactly one strip wide (wider only if the cards need more room),
+	 * with every card centered in an equal slot. Two lists side by side therefore
+	 * repeat seamlessly: the gap across the join equals every other gap. The track
+	 * slides one list width to the right, then restarts from an identical frame.
+	 */
+	@media (prefers-reduced-motion: no-preference) {
+		.strip {
+			--strip-duration: 60s;
+
+			container-type: inline-size;
+			overflow: hidden;
+			scroll-snap-type: none;
+		}
+
+		.track {
+			width: max-content;
+			animation: strip-drift var(--strip-duration) linear infinite;
+		}
+
+		.frames {
+			justify-content: space-around;
+			gap: 0;
+			width: max(100cqi, var(--count) * (var(--frame-width) + var(--space-4)));
+			min-width: 0;
+			padding-inline: 0;
+		}
+
+		.frames--clone {
+			display: flex;
+		}
+
+		/* Pause while hovered or focused from the keyboard. */
+		.strip:hover .track,
+		.strip:focus-visible .track {
+			animation-play-state: paused;
+		}
+	}
+
+	@keyframes strip-drift {
+		from {
+			transform: translateX(-50%);
+		}
+		to {
+			transform: translateX(0);
+		}
+	}
+
+	.frame {
+		display: flex;
+		flex-direction: column;
+		flex: none;
+		width: var(--frame-width);
+		border: var(--border);
+		background: var(--bg);
+		scroll-snap-align: center;
+	}
+
+	/*
+	 * Image-only frame. 16:15 fills the same height the earlier 16:9 mark plus
+	 * its two-line caption took, so the cards keep their size.
+	 */
+	.shot {
+		display: grid;
+		place-items: center;
+		aspect-ratio: 16 / 15;
+		background: var(--bg-raised);
+	}
+
+	/* Placeholder project icon: a rounded square holding an abstract mark. */
+	.mark {
+		position: relative;
+		width: 56%;
+		aspect-ratio: 1;
+		overflow: hidden;
+		border: var(--border-strong);
+		border-radius: var(--space-3);
+		background: var(--bg);
+	}
+
+	/* Live projects get a dashed outline, to tell the two groups apart without text. */
+	.mark-type--live-project {
+		border-style: dashed;
+	}
+
+	.mark::before,
+	.mark::after {
+		content: '';
+		position: absolute;
+	}
+
+	/* Centered shapes sized from the height, so they stay round or square. */
+	.mark--circle::before,
+	.mark--square::before,
+	.mark--ring::before {
+		top: 50%;
+		left: 50%;
+		aspect-ratio: 1;
+		translate: -50% -50%;
+	}
+
+	.mark--circle::before {
+		height: 56%;
+		border-radius: 50%;
+		background: var(--line-strong);
+	}
+
+	.mark--square::before {
+		height: 46%;
+		border: var(--border-strong);
+		transform: rotate(45deg);
+	}
+
+	.mark--bars::before {
+		inset: 25% 20%;
+		background: repeating-linear-gradient(to right, var(--line-strong) 0 10%, transparent 10% 20%);
+	}
+
+	.mark--ring::before {
+		height: 64%;
+		border: var(--space) solid var(--line);
+		border-radius: 50%;
+	}
+
+	.mark--diagonal::before {
+		inset: 0;
+		background: repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 12px);
+	}
+
+	.mark--grid::before {
+		inset: 20% 25%;
+		background:
+			linear-gradient(var(--line-strong) 1px, transparent 1px) 0 0 / 25% 25%,
+			linear-gradient(to right, var(--line-strong) 1px, transparent 1px) 0 0 / 25% 25%;
+		border-right: var(--border-strong);
+		border-bottom: var(--border-strong);
+	}
+
+	.mark--arc::before {
+		left: 20%;
+		right: 20%;
+		top: 30%;
+		aspect-ratio: 1;
+		border: var(--border-strong);
+		border-radius: 50%;
+	}
+
+	.mark--dot::before {
+		top: 50%;
+		left: 50%;
+		width: var(--space-2);
+		height: var(--space-2);
+		border-radius: 50%;
+		background: var(--ink);
+		transform: translate(-50%, -50%);
+	}
+
+	.mark--dot::after {
+		inset: 50% 15% auto;
+		border-top: var(--border-strong);
+	}
+</style>

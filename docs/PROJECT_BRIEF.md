@@ -17,15 +17,15 @@ Portfolio 2.0 is a fresh Astro rebuild of the user's previous portfolio, which w
 - Build a new site with Astro and TypeScript.
 - Preserve the existing portfolio content in a **Case Studies** section.
 - Add a separate **Live Projects** section for personal and client work.
-- Use a hybrid visual direction: the ArtCraft reference combined with the user's own identity. See [DESIGN_REFERENCE.md](DESIGN_REFERENCE.md).
+- Closely reproduce ArtCraft's typography, colors, spacing, borders, layout language, and motion, replacing its product content and brand assets with the user's own. See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
 - Use only the user's own content and assets.
-- Host on Netlify, with guided setup in a later phase.
+- Host on Netlify. The project is connected to Netlify and deploys from GitHub at `portfolio-website-2-0.netlify.app`. The Netlify dashboard shows its status as "Online, privately"; exactly who can access it has not been verified. Build settings have not been verified; see [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md).
 
 ## Out of scope
 
 - The old site's URL, domain migration, and redirects
 - Importing Framer files or code
-- ArtCraft branding, copy, or product assets
+- ArtCraft's name, logo, copy, imagery, product assets, font files, and source code
 
 ## Open decisions
 
@@ -36,12 +36,13 @@ Portfolio 2.0 is a fresh Astro rebuild of the user's previous portfolio, which w
 | Complete case study list | TBD: four known, needs a completeness check | Building Case Studies |
 | Live Projects names and details | TBD | Building Live Projects |
 | Project copy and assets | TBD | Building project content |
-| User's identity elements (logo, colors, voice) | TBD | Final design system |
-| Final fonts | TBD: candidates listed in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Final design system |
-| Final palette and motion approach | TBD | Final design system |
+| The Playground (games section) contents | TBD. The header link exists; see [CONTENT_INVENTORY.md](CONTENT_INVENTORY.md). | Building The Playground |
+| User's brand assets to replace ArtCraft's (logo, imagery, voice) | TBD. The header wordmark is decided: the name "Samuel Kelechi" set in Archivo. | Final design system |
+| Final fonts | Decided: Archivo, Inter, Geist Mono, and Instrument Serif. Open: official sourcing and license check. | Adding fonts |
+| Final palette and motion approach | Decided: reference values in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). Open: low-contrast tokens, focus indicator, and motion libraries. | Final design system |
 | Styling approach | TBD: provisional default in [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md) | Building components |
 | Content format or CMS | TBD: provisional default in [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md) | Entering project content |
-| Package manager | TBD: provisional default in [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md) | Astro initialization |
-| Contact form | TBD | Building contact features |
+| Package manager | Decided: npm | Astro initialization |
+| Contact form | Decided: a contact modal opened by every "Let's talk" button, with its fields and layout in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). Send submits through Netlify Forms (form `portfolio-contact`, setup in [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md)), and "Email me directly" opens a `mailto:` draft. Open: the Netlify email notification to the user's address must be added in the Netlify dashboard. | Launch |
 | Analytics | TBD | Launch |
 | Domain for the new site | TBD | Launch |

@@ -1,0 +1,66 @@
+---
+// Numbered section label bar, e.g. "01 / The lineup". It sticks below the header
+// while its section scrolls. Shared by the homepage sections.
+
+interface Props {
+	number: string;
+	title: string;
+	/** Optional secondary label on the right. */
+	hint?: string;
+	/** Use a heading level when the bar is its section's heading, 'p' when the section has its own. */
+	as?: 'h2' | 'h3' | 'p';
+	id?: string;
+}
+
+const { number, title, hint, as: Tag = 'p', id } = Astro.props;
+---
+
+<div class="section-bar">
+	<Tag class="label section-bar-title" id={id}>
+		<span class="section-bar-number">{number}</span><span aria-hidden="true" class="section-bar-slash">/</span>{title}
+	</Tag>
+	{hint && <p class="label section-bar-hint">{hint}</p>}
+</div>
+
+<style>
+	.section-bar {
+		position: sticky;
+		top: var(--nav-height);
+		z-index: 30;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-1) var(--space-4);
+		padding: var(--space-3) var(--space-6);
+		border-bottom: var(--border);
+		background: color-mix(in oklab, var(--bg) 60%, transparent);
+		-webkit-backdrop-filter: blur(12px);
+		backdrop-filter: blur(12px);
+	}
+
+	@media (min-width: 48rem) {
+		.section-bar {
+			padding-inline: var(--space-10);
+		}
+	}
+
+	/* Label styling, not the display face, even when it's a heading. */
+	.section-bar-title {
+		font-stretch: normal;
+		color: var(--muted);
+	}
+
+	/* --faint fails contrast at label size, so the number uses --ink instead. */
+	.section-bar-number {
+		color: var(--ink);
+	}
+
+	.section-bar-slash {
+		margin-inline: var(--space-2);
+	}
+
+	.section-bar-hint {
+		color: var(--muted);
+	}
+</style>

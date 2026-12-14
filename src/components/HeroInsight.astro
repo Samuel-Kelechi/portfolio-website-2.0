@@ -1,0 +1,142 @@
+---
+import { buildRotation } from '../data/insights';
+
+const items = buildRotation();
+---
+
+<!--
+	All entries share one grid cell, so the block keeps the height of the tallest
+	and the hero never shifts. Only the active entry is visible and readable.
+	The visually hidden live region announces each change politely; it starts
+	empty, so nothing is announced on page load.
+	The block is focusable so keyboard users can pause it: the timer stops while
+	it is hovered or focused.
+-->
+<div class="insight" role="group" aria-label="Rotating insight" tabindex="0" data-insight>
+	{
+		items.map((item, index) => (
+			<p class:list={['insight-item label', { 'is-active': index === 0 }]} data-insight-item>
+				{item.kind === 'fact' ? (
+					<>
+						<span class="insight-kicker">Did you know?</span> {item.text}
+					</>
+				) : (
+					<>
+						“{item.text}” <span class="insight-speaker">— {item.speaker}</span>
+					</>
+				)}
+			</p>
+		))
+	}
+	<p class="visually-hidden" aria-live="polite" data-insight-live></p>
+</div>
+
+<script>
+	const INTERVAL_MS = 25_000;
+
+	const root = document.querySelector<HTMLElement>('[data-insight]');
+	const items = root ? Array.from(root.querySelectorAll<HTMLElement>('[data-insight-item]')) : [];
+	const live = root?.querySelector<HTMLElement>('[data-insight-live]');
+
+	if (root && items.length > 1) {
+		let index = 0;
+		let timer = 0;
+		let startedAt = 0;
+		let remaining = INTERVAL_MS;
+		let hovered = false;
+		let focused = false;
+
+		const isPaused = () => hovered || focused;
+
+		const schedule = () => {
+			if (timer || isPaused()) return;
+			startedAt = performance.now();
+			timer = window.setTimeout(advance, remaining);
+		};
+
+		// Pausing keeps the time left, so resuming continues the same countdown.
+		const pause = () => {
+			if (!timer) return;
+			window.clearTimeout(timer);
+			timer = 0;
+			remaining = Math.max(0, remaining - (performance.now() - startedAt));
+		};
+
+		function advance() {
+			timer = 0;
+			items[index].classList.remove('is-active');
+			index = (index + 1) % items.length;
+			items[index].classList.add('is-active');
+			if (live) live.textContent = items[index].textContent?.replace(/\s+/g, ' ').trim() ?? '';
+			remaining = INTERVAL_MS;
+			schedule();
+		}
+
+		const update = () => (isPaused() ? pause() : schedule());
+
+		root.addEventListener('pointerenter', () => {
+			hovered = true;
+			update();
+		});
+		root.addEventListener('pointerleave', () => {
+			hovered = false;
+			update();
+		});
+		root.addEventListener('focusin', () => {
+			focused = true;
+			update();
+		});
+		root.addEventListener('focusout', () => {
+			focused = false;
+			update();
+		});
+
+		schedule();
+	}
+</script>
+
+<style>
+	.insight {
+		display: grid;
+		width: 100%;
+		max-width: 34rem;
+		margin-top: var(--space-6);
+	}
+
+	/* Muted rather than the reference's faint: faint fails contrast at this size. */
+	.insight-item {
+		grid-area: 1 / 1;
+		align-self: center;
+		margin: 0;
+		line-height: 1.6;
+		color: var(--muted);
+		text-wrap: balance;
+		visibility: hidden;
+		opacity: 0;
+	}
+
+	.insight-item.is-active {
+		visibility: visible;
+		opacity: 1;
+	}
+
+	/* A short crossfade, only when the visitor hasn't asked for reduced motion. */
+	@media (prefers-reduced-motion: no-preference) {
+		.insight-item {
+			transition:
+				opacity var(--duration-500) var(--ease-in-out),
+				visibility 0s linear var(--duration-500);
+		}
+
+		.insight-item.is-active {
+			transition:
+				opacity var(--duration-500) var(--ease-in-out),
+				visibility 0s linear 0s;
+		}
+	}
+
+	.insight-kicker,
+	.insight-speaker {
+		color: var(--ink);
+	}
+</style>

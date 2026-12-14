@@ -1,0 +1,291 @@
+---
+// Homepage project lineup. Cards come from src/data/projects.ts, which holds
+// TEMPORARY placeholder entries until real project content is supplied.
+import SectionBar from './SectionBar.astro';
+import { projects, projectHref, projectTypeLabels, type ProjectType } from '../data/projects';
+
+const groups: { id: string; type: ProjectType; title: string }[] = [
+	{ id: 'case-studies', type: 'case-study', title: 'Case studies' },
+	{ id: 'live-projects', type: 'live-project', title: 'Live projects' },
+];
+---
+
+<section class="lineup" aria-labelledby="lineup-title">
+	<div class="lineup-frame">
+		<SectionBar as="h2" id="lineup-title" number="01" title="The lineup" hint="Pick a project to explore" />
+
+		{
+			groups.map((group) => (
+				<div class="lineup-group" id={group.id} aria-labelledby={`${group.id}-title`}>
+					<h3 class="visually-hidden" id={`${group.id}-title`}>
+						{group.title}
+					</h3>
+					<ul class="lineup-grid" role="list">
+						{projects
+							.filter((project) => project.type === group.type)
+							.map((project) => (
+								<li class="cell">
+									<article class="card" aria-labelledby={`${project.slug}-title`}>
+										<span class="card-bar" aria-hidden="true" />
+										<div class="card-head">
+											<span class="label card-number">{project.number}</span>
+											<p class="label card-type">{projectTypeLabels[project.type]}</p>
+										</div>
+										<div class="card-image" aria-hidden="true">
+											<div class="card-art" />
+											<span class="label card-image-label">Image placeholder</span>
+										</div>
+										<div class="card-body">
+											<div class="card-logo" aria-hidden="true">
+												<span class="label">Logo</span>
+											</div>
+											<h4 class="card-title" id={`${project.slug}-title`}>
+												{project.name}
+											</h4>
+											<p class="card-description">{project.description}</p>
+											<ul class="card-tags" role="list" aria-label="Tags">
+												{project.tags.map((tag) => (
+													<li class="card-tag">{tag}</li>
+												))}
+											</ul>
+											<a class="label card-link" href={projectHref(project)}>
+												Explore<span class="visually-hidden"> {project.name}</span>
+												<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+													<path d="M2 6h8M6.5 2.5 10 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+												</svg>
+											</a>
+										</div>
+									</article>
+								</li>
+							))}
+					</ul>
+				</div>
+			))
+		}
+	</div>
+</section>
+
+<style>
+	.lineup {
+		position: relative;
+		border-top: var(--border);
+	}
+
+	/* Content column with fine side borders, as wide as the page container. */
+	.lineup-frame {
+		position: relative;
+		max-width: var(--content-max);
+		margin-inline: auto;
+		border-inline: var(--border);
+	}
+
+	/* Groups: case studies first, then live projects. Anchors land below the sticky bar. */
+	.lineup-group {
+		scroll-margin-top: calc(var(--nav-height) + var(--space-12));
+	}
+
+	.lineup-group + .lineup-group {
+		border-top: var(--border);
+	}
+
+	/* 1px gaps over the line color draw the borders between cards. */
+	.lineup-grid {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: var(--border-width);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		background: var(--line);
+	}
+
+	@media (min-width: 40rem) {
+		.lineup-grid {
+			grid-template-columns: repeat(2, 1fr);
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.lineup-grid {
+			grid-template-columns: repeat(4, 1fr);
+		}
+	}
+
+	.cell {
+		display: flex;
+	}
+
+	/* Card */
+	.card {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		background: var(--bg);
+	}
+
+	/* Accent bar that draws in along the top edge on hover. */
+	.card-bar {
+		position: absolute;
+		inset: 0 0 auto;
+		z-index: 1;
+		height: 2px;
+		background: var(--accent);
+		transform: scaleX(0);
+		transform-origin: left;
+		transition: transform var(--duration-300) var(--ease-out);
+	}
+
+	.card-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-4);
+		padding: var(--space-3) var(--space-6);
+		border-bottom: var(--border);
+	}
+
+	.card-number {
+		padding: var(--space-1) var(--space-2);
+		background: var(--invert-bg);
+		color: var(--invert-fg);
+		font-weight: 700;
+	}
+
+	.card-type {
+		overflow: hidden;
+		color: var(--muted);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	/* Landscape image placeholder: CSS hatching with a label. */
+	.card-image {
+		position: relative;
+		display: grid;
+		place-items: center;
+		aspect-ratio: 16 / 10;
+		overflow: hidden;
+		border-bottom: var(--border);
+		background: var(--bg-sunken);
+	}
+
+	.card-art {
+		position: absolute;
+		inset: 0;
+		background:
+			radial-gradient(circle at 70% 35%, var(--bg-raised) 0 18%, transparent 18.5%),
+			repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 14px);
+		transition: transform var(--duration-500) var(--ease-out);
+	}
+
+	.card-image-label {
+		position: relative;
+		padding: var(--space-1) var(--space-2);
+		border: var(--border);
+		background: var(--bg);
+		color: var(--muted);
+	}
+
+	.card-body {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		padding: 0 var(--space-6) var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.card-body {
+			padding: 0 var(--space-8) var(--space-8);
+		}
+	}
+
+	/* Rounded-square logo placeholder overlapping the image. */
+	.card-logo {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: calc(var(--space) * 18);
+		height: calc(var(--space) * 18);
+		margin-top: calc(var(--space) * -9);
+		border: var(--border-strong);
+		border-radius: var(--space-4);
+		background: var(--bg-raised);
+		box-shadow: 0 6px 14px color-mix(in oklab, var(--ink-strong) 18%, transparent);
+		color: var(--muted);
+		transition: transform var(--duration-300) var(--ease-out);
+	}
+
+	.card-title {
+		margin-top: var(--space-4);
+		font-size: var(--text-3xl);
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: var(--tracking-display-1);
+	}
+
+	.card-description {
+		margin-top: var(--space-3);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	.card-tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: calc(var(--space) * 1.5);
+		margin: var(--space-6) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.card-tag {
+		padding: 1px calc(var(--space) * 1.5);
+		border: var(--border);
+		background: var(--bg-sunken);
+		color: var(--muted);
+		font-family: var(--font-mono);
+		font-size: 0.625rem;
+		font-weight: 500;
+		line-height: var(--text-xs-leading);
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+	}
+
+	/* Explore link: covers the whole card so the card is one click target. */
+	.card-link {
+		display: flex;
+		align-items: center;
+		gap: calc(var(--space) * 1.5);
+		margin-top: auto;
+		padding-top: var(--space-6);
+		color: var(--muted);
+		text-decoration: none;
+		transition: color var(--transition-default);
+	}
+
+	.card-link::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+	}
+
+	@media (hover: hover) {
+		.card:hover .card-bar {
+			transform: scaleX(1);
+		}
+
+		.card:hover .card-art {
+			transform: scale(1.03);
+		}
+
+		.card:hover .card-logo {
+			transform: translateY(calc(var(--space) * -1));
+		}
+
+		.card:hover .card-link {
+			color: var(--ink);
+		}
+	}
+</style>

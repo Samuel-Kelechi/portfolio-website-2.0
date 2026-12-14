@@ -19,7 +19,7 @@ Read the docs relevant to the task before implementing anything.
 
 - **Don't invent facts.** Project names, roles, clients, metrics, dates, testimonials, and links come from the user. Leave unknowns as TBD.
 - **Don't ship placeholders.** Entries marked TBD in the content inventory must not become public-facing cards or pages.
-- **Reference, not copy.** ArtCraft informs the direction. Never use its branding, copy, or product assets.
+- **Reproduce the design, not the code or assets.** The site closely reproduces ArtCraft's typography, colors, spacing, borders, layout language, and motion, using the values in `docs/DESIGN_SYSTEM.md`. Never use ArtCraft's name, logo, copy, imagery, product assets, font files, or source code.
 - **TBD and provisional are not decisions.** Ask before building something that depends on one.
 - **The old Framer site is out of scope.** Don't assume a domain migration, redirects, or a Framer import.
 - **Stay in the current phase.** Don't start later roadmap work unless asked.
