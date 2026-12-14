@@ -216,8 +216,8 @@
      A project choice, not a reference value. */
   --texture-color: color-mix(in oklab, var(--ink) 10%, transparent);
   --texture-tile: 28px;
-  /* One full orbit of each texture layer (12px radius, so about 1.6px per second). */
-  --texture-orbit-duration: 4s;
+  /* One full orbit of each texture layer (12px radius, so about 5.4px per second). */
+  --texture-orbit-duration: 14s;
 
   /* Card texture (Principles cards): the same four marks as the page texture,
      static and fainter, so text on the cards stays easy to read. */
