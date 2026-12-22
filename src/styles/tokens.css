@@ -59,7 +59,9 @@
   --on-principle: #fff;
 }
 
-/* Dark theme: chosen explicitly... */
+/* Dark theme, on screen only (print always uses the light theme): chosen
+   explicitly... */
+@media screen {
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #121316;
@@ -85,9 +87,10 @@
   --principle-mint: #3fe6ae;
   --on-principle: #000;
 }
+}
 
 /* ...or from the system setting, unless light was chosen explicitly. */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #121316;
@@ -218,6 +221,11 @@
   --texture-tile: 28px;
   /* One full orbit of each texture layer (12px radius, so about 5.4px per second). */
   --texture-orbit-duration: 14s;
+
+  /* Section heading panels (.heading-panel in global.css): a solid surface so
+     the page texture doesn't show behind section introductions. The heading
+     accents are measured on --bg-raised, 5.10:1 or more in both themes. */
+  --heading-panel-bg: var(--bg-raised);
 
   /* Card texture (Principles cards): the same four marks as the page texture,
      static and fainter, so text on the cards stays easy to read. */

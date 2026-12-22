@@ -1,0 +1,65 @@
+---
+// The picture itself, in the image frame and in the larger viewer: one image, or
+// for a comparison its Old and New versions stacked in the same place. Both
+// always take up space, so switching never changes the size. Without a file, a
+// labeled placeholder.
+import ProjectImagePlaceholder from './ProjectImagePlaceholder.astro';
+import { comparisonVersions, type ProjectImage } from '../data/projects';
+
+interface Props {
+	image: ProjectImage;
+	/** The image's index in the project's list, from 0. */
+	index: number;
+	loading?: 'eager' | 'lazy';
+}
+
+const { image, index, loading = 'lazy' } = Astro.props;
+const { comparison } = image;
+---
+
+{
+	comparison ? (
+		<div class="versions" data-versions={index} data-version="new">
+			{comparisonVersions.map(({ key, label }) => {
+				const { src, alt } = comparison[key];
+				return (
+					<div class:list={['version', `version-${key}`]}>
+						{src ? (
+							<img src={src} alt={alt} loading={loading} decoding="async" />
+						) : (
+							<ProjectImagePlaceholder label={`${label} image placeholder`} />
+						)}
+					</div>
+				);
+			})}
+		</div>
+	) : image.src ? (
+		<img src={image.src} alt={image.alt} loading={loading} decoding="async" />
+	) : (
+		<ProjectImagePlaceholder />
+	)
+}
+
+<style>
+	.versions {
+		display: grid;
+		align-items: center;
+	}
+
+	/* Cross-fade. The hidden version is also hidden from screen readers. */
+	.version {
+		grid-area: 1 / 1;
+		min-width: 0;
+		visibility: hidden;
+		opacity: 0;
+		transition:
+			opacity var(--duration-200) var(--ease-out),
+			visibility var(--duration-200);
+	}
+
+	.versions[data-version='old'] .version-old,
+	.versions[data-version='new'] .version-new {
+		visibility: visible;
+		opacity: 1;
+	}
+</style>

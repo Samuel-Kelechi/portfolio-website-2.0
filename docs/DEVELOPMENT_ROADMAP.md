@@ -30,7 +30,8 @@ The user wants step-by-step guidance, including actions they take in each dashbo
 - [x] Review, commit, and push the initial project
 - [x] Connect the repository to Netlify (reported by the user)
 - [x] Deploy from GitHub through Netlify (reported by the user)
-- [ ] Record the site address, and confirm the build command, publish directory, and Node version
+- [x] Record the site address: `https://samuel-kelechi.netlify.app` (the deploy of `8092dac` is published)
+- [ ] Confirm the build command, publish directory, and Node version
 - [ ] Decide who can view the site while it is unfinished
 - [ ] Verify the deployed site
 

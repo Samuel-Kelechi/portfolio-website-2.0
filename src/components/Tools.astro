@@ -1,0 +1,607 @@
+---
+// "The things I tinker with" section (#tools): the introduction, then the
+// 06 / My tools bar and a strip of tool cards that drifts from right to left.
+// A card shows a logo and name; hovering or activating it opens that tool's
+// popover (category and description) beside the card. Both come from
+// src/data/tools.ts. Each tool is rendered once here; the script adds the visual
+// copies for the loop. Don't invent tools.
+import SectionBar from './SectionBar.astro';
+import { tools } from '../data/tools';
+---
+
+<section class="tools" id="tools" aria-labelledby="tools-title">
+	<div class="tools-frame">
+		<div class="tools-body heading-panel">
+			<h2 class="tools-title" id="tools-title">The things I tinker with</h2>
+			<p class="tools-intro">
+				Every good craftsperson has their tools. I just find the ones that help me get things done properly. My
+				bank account may suffer it from time to time.
+			</p>
+		</div>
+		<div class="tools-details" id="my-tools">
+			<SectionBar as="h3" id="my-tools-title" number="06" title="My tools" hint="The magic wands" />
+			<div class="tools-strip">
+				<div class="tools-scroller" role="region" aria-labelledby="my-tools-title" data-tools>
+					<ul class="tools-list" role="list" data-tools-list>
+						{
+							tools.map((tool, index) => (
+								<li class="tool-card" data-tool-card>
+									<h4 class="tool-title">
+										<button
+											type="button"
+											class="tool-trigger"
+											aria-expanded="false"
+											aria-controls={`tool-${index + 1}-popover`}
+											data-tool-trigger={`tool-${index + 1}-popover`}
+										>
+											<span class="tool-logo">
+												<img
+													class:list={{ 'logo-light': tool.logo.srcDark }}
+													src={tool.logo.src}
+													alt={tool.logo.alt}
+													width={tool.logo.width}
+													height={tool.logo.height}
+													decoding="async"
+													draggable="false"
+												/>
+												{tool.logo.srcDark && (
+													<img
+														class="logo-dark"
+														src={tool.logo.srcDark}
+														alt={tool.logo.alt}
+														width={tool.logo.width}
+														height={tool.logo.height}
+														decoding="async"
+														draggable="false"
+													/>
+												)}
+											</span>
+											<span class="tool-name">{tool.name}</span>
+										</button>
+									</h4>
+									<div class="tool-popover" id={`tool-${index + 1}-popover`} popover="manual" tabindex="-1" data-tool-popover>
+										<p class="label tool-category">{tool.category}</p>
+										<p class="tool-description">{tool.description}</p>
+									</div>
+								</li>
+							))
+						}
+					</ul>
+				</div>
+				<p class="label tools-hint">Click / hover to see how I use them.</p>
+			</div>
+		</div>
+	</div>
+</section>
+
+<style>
+	.tools {
+		position: relative;
+		border-top: var(--border);
+		scroll-margin-top: var(--nav-height);
+	}
+
+	#my-tools {
+		scroll-margin-top: var(--nav-height);
+	}
+
+	/* Content column with fine side borders. The footer below closes the frame. */
+	.tools-frame {
+		max-width: var(--content-max);
+		margin-inline: auto;
+		border-inline: var(--border);
+	}
+
+	.tools-body {
+		padding: var(--space-14) var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.tools-body {
+			padding: var(--space-20) var(--space-10);
+		}
+	}
+
+	/* Same sizes as the My Works and Get to know me headings, but in the serif,
+	   with looser tracking because the display value is too tight for it. */
+	.tools-title {
+		max-width: 48rem;
+		font-family: var(--font-serif);
+		font-size: var(--text-4xl);
+		font-weight: 400;
+		line-height: var(--leading-display-2);
+		letter-spacing: -0.01em;
+	}
+
+	@media (min-width: 40rem) {
+		.tools-title {
+			font-size: var(--text-5xl);
+		}
+	}
+
+	@media (min-width: 48rem) {
+		.tools-title {
+			font-size: var(--text-6xl);
+		}
+	}
+
+	/* Same body style as the My Works copy. */
+	.tools-intro {
+		max-width: 36rem;
+		margin-top: var(--space-6);
+		font-size: var(--text-lg);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+
+	/* The label bar sits mid-section, so it needs its own top border. */
+	.tools-details {
+		border-top: var(--border);
+	}
+
+	/* Strip of cards. --strip-inset is both the width of the edge fades and the
+	   padding at the ends, so a card at rest lines up with the text above and
+	   sits clear of the fade. */
+	.tools-strip {
+		--strip-inset: var(--space-6);
+		padding-block: var(--space-14);
+	}
+
+	@media (min-width: 48rem) {
+		.tools-strip {
+			--strip-inset: var(--space-10);
+			padding-block: var(--space-20);
+		}
+	}
+
+	/* The focus ring is drawn here because the scroller's fade would hide it. */
+	.tools-strip:has(.tools-scroller:focus-visible) {
+		outline: var(--focus-width) solid var(--focus-color);
+		outline-offset: calc(var(--focus-offset) * -2);
+	}
+
+	/* A native scroller, so touch, trackpad, and arrow keys all work. It scrolls
+	   inside itself and never widens the page. */
+	.tools-scroller {
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scroll-padding-inline: var(--strip-inset);
+		scrollbar-width: none;
+		outline: none;
+		-webkit-mask-image: linear-gradient(
+			to right,
+			transparent,
+			#000 var(--strip-inset),
+			#000 calc(100% - var(--strip-inset)),
+			transparent
+		);
+		mask-image: linear-gradient(
+			to right,
+			transparent,
+			#000 var(--strip-inset),
+			#000 calc(100% - var(--strip-inset)),
+			transparent
+		);
+	}
+
+	.tools-scroller::-webkit-scrollbar {
+		display: none;
+	}
+
+	.tools-list {
+		display: flex;
+		gap: var(--space-6);
+		width: max-content;
+		margin: 0;
+		padding: 0 var(--strip-inset);
+		list-style: none;
+	}
+
+	.tools-hint {
+		margin-top: var(--space-6);
+		padding-inline: var(--strip-inset);
+		color: var(--muted);
+		text-align: center;
+		text-wrap: balance;
+	}
+
+	/* Compact card: logo above name. Same surface and border as the Approach cards. */
+	.tool-card {
+		flex: none;
+		border: var(--border);
+		background: var(--bg);
+		transition: border-color var(--transition-default);
+	}
+
+	.tool-card:hover,
+	.tool-card[data-open] {
+		border-color: var(--line-strong);
+	}
+
+	.tool-title {
+		height: 100%;
+		font-size: var(--text-xl);
+		font-weight: 500;
+		line-height: var(--text-xl-leading);
+		letter-spacing: var(--tracking-display-1);
+	}
+
+	/* Fills the card. The copies use a span with the same class. */
+	.tool-trigger {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-4);
+		min-width: calc(var(--space) * 36);
+		height: 100%;
+		padding: var(--space-6);
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		letter-spacing: inherit;
+		text-align: center;
+		cursor: pointer;
+	}
+
+	/* Every logo is centered in the same 48px-tall slot, so the names line up.
+	   A file with built-in clear space may be taller; it spills over evenly. */
+	.tool-logo {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: var(--space-12);
+	}
+
+	.tool-logo img {
+		flex: none;
+		max-width: none;
+	}
+
+	/* Single-color logos have a file per theme. Only one is ever displayed, so
+	   only one is announced. */
+	.logo-dark,
+	:global(:root[data-theme='dark']) .logo-light {
+		display: none;
+	}
+
+	:global(:root[data-theme='dark']) .logo-dark {
+		display: block;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme='light'])) .logo-light {
+			display: none;
+		}
+
+		:global(:root:not([data-theme='light'])) .logo-dark {
+			display: block;
+		}
+	}
+
+	.tool-name {
+		white-space: nowrap;
+	}
+
+	/* Inside the card, because the scroller would clip an outer ring. */
+	.tool-trigger:focus-visible {
+		outline-offset: calc(var(--focus-width) * -1);
+	}
+
+	/* Popover: in the browser's top layer, so the strip's fade and clipping don't
+	   affect it. The script sets left and top beside the card. */
+	.tool-popover {
+		position: fixed;
+		inset: auto;
+		flex-direction: column;
+		gap: var(--space-3);
+		width: min(20rem, calc(100vw - var(--space-4)));
+		margin: 0;
+		padding: var(--space-4);
+		overflow: visible;
+		outline: none;
+		border: var(--border-strong);
+		background: var(--bg-raised);
+		box-shadow: 0 var(--space-2) var(--space-6) rgb(0 0 0 / 0.16);
+		color: var(--ink);
+	}
+
+	.tool-popover:popover-open {
+		display: flex;
+		animation: tool-popover-in var(--duration-default) var(--ease-out);
+	}
+
+	/* Invisible bridge over the gap to the card, so the pointer can cross it. */
+	.tool-popover::before {
+		content: '';
+		position: absolute;
+		inset: calc(var(--space-2) * -1 - var(--border-width)) 0;
+		z-index: -1;
+	}
+
+	@keyframes tool-popover-in {
+		from {
+			opacity: 0;
+		}
+	}
+
+	.tool-category {
+		align-self: center;
+		padding: var(--space-1) calc(var(--space) * 1.5);
+		line-height: 1rem;
+		color: var(--ink);
+	}
+
+	.tool-description {
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+</style>
+
+<script>
+	// Tools strip: drifts from right to left by moving the scroller's own scroll
+	// position, so manual scrolling always works. Copies of the cards are added on
+	// both sides (aria-hidden and not focusable, so each tool is announced once),
+	// and the position wraps by exactly one set of cards, which can't be seen.
+	// It pauses on mouse hover, keyboard focus, and touch, while a popover is open,
+	// for a moment after any manual scroll, and off screen. With reduced motion there are no copies and
+	// nothing moves.
+	const SPEED = 32; // px per second
+	const RESUME_DELAY = 1200; // ms after the last manual scroll
+	const HOVER_OPEN_DELAY = 80; // ms, so cards passing under the pointer don't flash
+	const HOVER_CLOSE_DELAY = 200; // ms of grace after leaving a card or its popover
+	const POPOVER_GAP = 8; // px between card and popover, and to the viewport edges
+
+	const scroller = document.querySelector<HTMLElement>('[data-tools]');
+	const list = scroller?.querySelector<HTMLElement>('[data-tools-list]');
+
+	if (scroller && list) {
+		const originals = [...list.children] as HTMLElement[];
+		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+		let setWidth = 0; // one set of cards, including the gap that follows it
+		let home = 0; // scroll position where the real cards lead the strip
+		let position = 0;
+		let lastSet = 0; // where the script last left the scroller
+		let width = 0;
+		let frame = 0;
+		let lastTime = 0;
+		let heldUntil = 0;
+		let hovered = false;
+		let touching = false;
+		let visible = false;
+
+		/* ---------- Popovers: one per tool, shared by its card and the copies ---------- */
+
+		let current: { card: HTMLElement; popover: HTMLElement; pinned: boolean } | null = null;
+		let hoverTimer = 0;
+
+		const setExpanded = (popover: HTMLElement, expanded: boolean) =>
+			list
+				.querySelector(`button[data-tool-trigger="${popover.id}"]`)
+				?.setAttribute('aria-expanded', String(expanded));
+
+		const closePopover = () => {
+			clearTimeout(hoverTimer);
+			if (!current) return;
+			const { card, popover } = current;
+			current = null;
+			card.removeAttribute('data-open');
+			setExpanded(popover, false);
+			popover.hidePopover();
+		};
+
+		// Below the card if it fits, otherwise above, and always inside the viewport.
+		// Closes if its card has been scrolled out of view.
+		const placePopover = () => {
+			if (!current) return;
+			const { card, popover } = current;
+			const cardBox = card.getBoundingClientRect();
+			const strip = scroller.getBoundingClientRect();
+			const viewWidth = document.documentElement.clientWidth;
+			const viewHeight = window.innerHeight;
+			const center = cardBox.left + cardBox.width / 2;
+			if (center < strip.left || center > strip.right || cardBox.bottom < 0 || cardBox.top > viewHeight) {
+				closePopover();
+				return;
+			}
+			const { offsetWidth, offsetHeight } = popover;
+			const maxLeft = viewWidth - offsetWidth - POPOVER_GAP;
+			const maxTop = viewHeight - offsetHeight - POPOVER_GAP;
+			const below = cardBox.bottom + POPOVER_GAP;
+			const top = below <= maxTop ? below : cardBox.top - POPOVER_GAP - offsetHeight;
+			popover.style.left = `${Math.max(POPOVER_GAP, Math.min(center - offsetWidth / 2, maxLeft))}px`;
+			popover.style.top = `${Math.max(POPOVER_GAP, Math.min(top, maxTop))}px`;
+		};
+
+		const openPopover = (trigger: HTMLElement, pinned: boolean) => {
+			const card = trigger.closest<HTMLElement>('[data-tool-card]')!;
+			const popover = document.getElementById(trigger.dataset.toolTrigger!)!;
+			closePopover();
+			current = { card, popover, pinned };
+			card.setAttribute('data-open', '');
+			setExpanded(popover, true);
+			popover.showPopover();
+			placePopover();
+		};
+
+		const triggerOf = (target: EventTarget | null) =>
+			target instanceof Element ? target.closest<HTMLElement>('[data-tool-trigger]') : null;
+		const inPopover = (target: EventTarget | null) =>
+			target instanceof Element && !!target.closest('[data-tool-popover]');
+
+		// Mouse: hovering opens; leaving both the card and its popover closes, unless
+		// a click pinned it open.
+		scroller.addEventListener('pointerover', (event) => {
+			if (event.pointerType !== 'mouse' || current?.pinned) return;
+			const trigger = triggerOf(event.target);
+			clearTimeout(hoverTimer);
+			if (trigger && !current?.card.contains(trigger)) {
+				hoverTimer = window.setTimeout(() => openPopover(trigger, false), HOVER_OPEN_DELAY);
+			} else if (!trigger && !inPopover(event.target)) {
+				hoverTimer = window.setTimeout(closePopover, HOVER_CLOSE_DELAY);
+			}
+		});
+		scroller.addEventListener('pointerleave', (event) => {
+			if (event.pointerType !== 'mouse' || current?.pinned) return;
+			clearTimeout(hoverTimer);
+			hoverTimer = window.setTimeout(closePopover, HOVER_CLOSE_DELAY);
+		});
+
+		// Click, tap, Enter, or Space: opens and pins. The same card again closes.
+		scroller.addEventListener('click', (event) => {
+			const trigger = triggerOf(event.target);
+			if (!trigger) return;
+			clearTimeout(hoverTimer);
+			if (current?.card.contains(trigger) && current.pinned) closePopover();
+			else if (current?.card.contains(trigger)) current.pinned = true;
+			else openPopover(trigger, true);
+		});
+
+		// A mouse press shouldn't focus the strip or a card: focus pauses the strip,
+		// and it would stay paused after the popover closes.
+		scroller.addEventListener('mousedown', (event) => {
+			if (!inPopover(event.target)) event.preventDefault();
+		});
+
+		// Keyboard focus brings a partly hidden card fully into view, clear of the fade.
+		scroller.addEventListener('focusin', (event) => {
+			const card = triggerOf(event.target)?.closest('[data-tool-card]');
+			if (!card) return;
+			const inset = parseFloat(getComputedStyle(list).paddingLeft);
+			const strip = scroller.getBoundingClientRect();
+			const box = card.getBoundingClientRect();
+			const before = box.left - (strip.left + inset);
+			const after = box.right - (strip.right - inset);
+			if (before < 0) scroller.scrollLeft += before;
+			else if (after > 0) scroller.scrollLeft += after;
+		});
+
+		document.addEventListener('pointerdown', (event) => {
+			if (!triggerOf(event.target) && !inPopover(event.target)) closePopover();
+		});
+		document.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape' || event.key === 'Tab') closePopover();
+		});
+		// Follow the card when the page or the strip scrolls.
+		document.addEventListener('scroll', placePopover, { capture: true, passive: true });
+		window.addEventListener('resize', placePopover);
+
+		/* ---------- Movement ---------- */
+
+		const moveTo = (value: number) => {
+			position = value;
+			scroller.scrollLeft = value;
+			lastSet = scroller.scrollLeft;
+		};
+
+		// Brings a position back to the range where the real cards lead.
+		const wrap = (value: number) => home + ((((value - home) % setWidth) + setWidth) % setWidth);
+
+		// A copy can be hovered, clicked, and tapped, but its button becomes a plain
+		// span so it never takes focus, and it uses the real card's popover.
+		const copySet = () =>
+			originals.map((card) => {
+				const copy = card.cloneNode(true) as HTMLElement;
+				copy.setAttribute('aria-hidden', 'true');
+				copy.querySelector('[data-tool-popover]')?.remove();
+				const button = copy.querySelector<HTMLElement>('[data-tool-trigger]')!;
+				const span = document.createElement('span');
+				for (const { name, value } of button.attributes) {
+					if (name !== 'type' && !name.startsWith('aria-')) span.setAttribute(name, value);
+				}
+				span.append(...button.childNodes);
+				button.replaceWith(span);
+				return copy;
+			});
+
+		const tick = (time: number) => {
+			frame = requestAnimationFrame(tick);
+			const elapsed = Math.min(time - lastTime, 100);
+			lastTime = time;
+
+			const focused = scroller.matches(':focus-visible, :has(:focus-visible)');
+			if (current || hovered || touching || focused || time < heldUntil) {
+				position = scroller.scrollLeft;
+				return;
+			}
+			moveTo(wrap(position + (SPEED * elapsed) / 1000));
+		};
+
+		const updateRunning = () => {
+			cancelAnimationFrame(frame);
+			if (!visible || reduced.matches) return;
+			lastTime = performance.now();
+			frame = requestAnimationFrame(tick);
+		};
+
+		const build = () => {
+			closePopover();
+			const progress = setWidth ? (wrap(position) - home) / setWidth : 0;
+			list.replaceChildren(...originals);
+			width = scroller.clientWidth;
+			setWidth = 0;
+			home = 0;
+
+			if (reduced.matches) {
+				moveTo(0);
+			} else {
+				const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
+				const first = originals[0].getBoundingClientRect();
+				const last = originals[originals.length - 1].getBoundingClientRect();
+				setWidth = last.right - first.left + gap;
+
+				// Enough copies to fill the strip, plus a strip's width to scroll by hand each way.
+				const sets = Math.ceil(width / setWidth) + 1;
+				for (let i = 0; i < sets; i++) list.prepend(...copySet());
+				for (let i = 0; i < sets * 2; i++) list.append(...copySet());
+				home = sets * setWidth;
+				moveTo(home + progress * setWidth);
+			}
+
+			// Focusable only when there is something to scroll.
+			if (scroller.scrollWidth > scroller.clientWidth) scroller.tabIndex = 0;
+			else scroller.removeAttribute('tabindex');
+			updateRunning();
+		};
+
+		scroller.addEventListener('pointerenter', (event) => {
+			if (event.pointerType === 'mouse') hovered = true;
+		});
+		scroller.addEventListener('pointerleave', () => (hovered = false));
+		scroller.addEventListener('touchstart', () => (touching = true), { passive: true });
+		for (const type of ['touchend', 'touchcancel'] as const) {
+			scroller.addEventListener(type, () => {
+				touching = false;
+				heldUntil = performance.now() + RESUME_DELAY;
+			});
+		}
+
+		// A scroll the script didn't make is the visitor's: let it finish, and keep
+		// them away from the ends so they can scroll either way without limit.
+		scroller.addEventListener(
+			'scroll',
+			() => {
+				const left = scroller.scrollLeft;
+				if (reduced.matches || Math.abs(left - lastSet) < 2) return;
+				heldUntil = performance.now() + RESUME_DELAY;
+				lastSet = left;
+				const end = scroller.scrollWidth - scroller.clientWidth;
+				if (!touching && (left <= 1 || left >= end - 1)) moveTo(wrap(left));
+			},
+			{ passive: true },
+		);
+
+		new ResizeObserver(() => {
+			if (scroller.clientWidth !== width) build();
+		}).observe(scroller);
+		new IntersectionObserver(([entry]) => {
+			visible = entry.isIntersecting;
+			updateRunning();
+		}).observe(scroller);
+		reduced.addEventListener('change', build);
+		build();
+	}
+</script>

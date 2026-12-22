@@ -123,8 +123,8 @@ export const quotes: Quote[] = [
 
 /**
  * Facts and quotes alternate, starting with a fact. The shorter list wraps, so
- * with 11 facts and 9 quotes the rotation has 22 entries (about 9 minutes at
- * 25 seconds each) before it starts again.
+ * with 11 facts and 9 quotes the rotation has 22 entries (about 4 minutes at
+ * 10 seconds each) before it starts again.
  */
 export type Insight = ({ kind: 'fact' } & Fact) | ({ kind: 'quote' } & Quote);
 

@@ -1,0 +1,93 @@
+---
+// Short version of a project: a lead line beside four entries. The headings and
+// their order are the same on every project, so they live here; the paragraphs
+// come from `summary` in src/data/projects.ts.
+import type { Project } from '../data/projects';
+
+interface Props {
+	project: Project;
+}
+
+const { summary } = Astro.props.project;
+
+const entries = [
+	{ heading: 'The problem', text: summary.problem },
+	{ heading: 'What we built', text: summary.whatWeBuilt },
+	{ heading: 'My part', text: summary.myPart },
+	{ heading: 'The result', text: summary.result },
+];
+---
+
+<section class="project-summary" aria-labelledby="project-summary-title">
+	<div class="project-summary-frame heading-panel">
+		<h2 class="summary-title" id="project-summary-title">To cut the long story short</h2>
+		<div class="summary-entries">
+			{
+				entries.map(({ heading, text }) => (
+					<div class="summary-entry">
+						<h3 class="summary-heading">{heading}</h3>
+						<p class="summary-text">{text}</p>
+					</div>
+				))
+			}
+		</div>
+	</div>
+</section>
+
+<style>
+	/* The section after it draws its own top border. */
+	.project-summary {
+		border-top: var(--border);
+	}
+
+	/* Same content column, side lines, and side padding as the introduction. */
+	.project-summary-frame {
+		display: grid;
+		gap: var(--space-10);
+		max-width: var(--content-max);
+		margin-inline: auto;
+		padding: var(--space-10) var(--space-6);
+		border-inline: var(--border);
+	}
+
+	.summary-title,
+	.summary-heading {
+		font-family: var(--font-body);
+		font-size: var(--text-lg);
+		font-stretch: normal;
+		font-weight: 500;
+		line-height: var(--text-lg-leading);
+		color: var(--ink);
+	}
+
+	.summary-title {
+		font-family: var(--font-mono);
+		color: var(--muted);
+	}
+
+	.summary-entry + .summary-entry {
+		margin-top: var(--space-8);
+		padding-top: var(--space-8);
+		border-top: var(--border);
+	}
+
+	.summary-text {
+		max-width: 40rem;
+		margin-top: var(--space-2);
+		font-size: var(--text-sm);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		overflow-wrap: break-word;
+		text-wrap: pretty;
+	}
+
+	/* Two equal columns, from one side padding to the other, with a gutter as wide
+	   as that padding. The lead line is centered against the entries. */
+	@media (min-width: 48rem) {
+		.project-summary-frame {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			align-items: center;
+			padding: var(--space-14) var(--space-10);
+		}
+	}
+</style>

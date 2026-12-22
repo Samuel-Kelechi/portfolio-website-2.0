@@ -1,0 +1,104 @@
+---
+// Three short information columns below a project's images: a heading,
+// supporting text, and a label each. The content comes from `highlights` in
+// src/data/projects.ts.
+import type { Project } from '../data/projects';
+
+interface Props {
+	project: Project;
+}
+
+const { highlights } = Astro.props.project;
+---
+
+<section class="project-highlights" aria-label="Project highlights">
+	<div class="project-highlights-frame heading-panel">
+		{
+			highlights.map(({ heading, text, label }) => (
+				<div class="highlight">
+					<h2 class="highlight-heading">{heading}</h2>
+					<p class="highlight-text">{text}</p>
+					<p class="label highlight-label">{label}</p>
+				</div>
+			))
+		}
+	</div>
+</section>
+
+<style>
+	/* The section after it draws its own top border. */
+	.project-highlights {
+		border-top: var(--border);
+	}
+
+	/* Same content column, side lines, and side padding as the introduction. */
+	.project-highlights-frame {
+		max-width: var(--content-max);
+		margin-inline: auto;
+		padding: var(--space-10) var(--space-6);
+		border-inline: var(--border);
+	}
+
+	/* Stacked on small screens, with a line between columns. */
+	.highlight + .highlight {
+		margin-top: var(--space-8);
+		padding-top: var(--space-8);
+		border-top: var(--border);
+	}
+
+	.highlight-heading {
+		font-family: var(--font-body);
+		font-size: var(--text-lg);
+		font-stretch: normal;
+		font-weight: 500;
+		line-height: var(--text-lg-leading);
+		color: var(--ink);
+		overflow-wrap: break-word;
+	}
+
+	.highlight-text {
+		margin-top: var(--space-2);
+		font-size: var(--text-sm);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		overflow-wrap: break-word;
+		text-wrap: pretty;
+	}
+
+	.highlight-label {
+		margin-top: var(--space-2);
+		color: var(--muted);
+		overflow-wrap: break-word;
+	}
+
+	/* Three equal columns with dividers, like the information row. The columns
+	   share their rows, so headings, texts, and labels line up across them even
+	   when one is longer. */
+	@media (min-width: 48rem) {
+		.project-highlights-frame {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			grid-template-rows: repeat(3, auto);
+			column-gap: var(--space-6);
+			padding: var(--space-14) var(--space-10);
+		}
+
+		.highlight {
+			display: grid;
+			grid-row: span 3;
+			grid-template-rows: subgrid;
+			padding-right: var(--space-6);
+			border-right: var(--border);
+		}
+
+		.highlight + .highlight {
+			margin-top: 0;
+			padding-top: 0;
+			border-top: 0;
+		}
+
+		.highlight:last-child {
+			border-right: 0;
+		}
+	}
+</style>

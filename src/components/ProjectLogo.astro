@@ -1,0 +1,70 @@
+---
+// A project's logo, or the "Logo" placeholder until it has one. Always
+// decorative: the project's name is in text nearby.
+import type { Project } from '../data/projects';
+
+interface Props {
+	project: Project;
+}
+
+const { logo } = Astro.props.project;
+---
+
+{
+	logo ? (
+		<>
+			<img class:list={['project-logo', { 'logo-light': logo.srcDark }]} src={logo.src} alt="" />
+			{logo.srcDark && <img class="project-logo logo-dark" src={logo.srcDark} alt="" />}
+		</>
+	) : (
+		<div class="project-logo-placeholder" aria-hidden="true">
+			<span class="label">Logo</span>
+		</div>
+	)
+}
+
+<style>
+	/* Every logo is 48px tall at its own proportions. */
+	.project-logo {
+		width: auto;
+		max-width: 12rem;
+		height: var(--space-12);
+		object-fit: contain;
+	}
+
+	.logo-dark,
+	:global(:root[data-theme='dark']) .logo-light {
+		display: none;
+	}
+
+	:global(:root[data-theme='dark']) .logo-dark {
+		display: block;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme='light'])) .logo-light {
+			display: none;
+		}
+
+		:global(:root:not([data-theme='light'])) .logo-dark {
+			display: block;
+		}
+	}
+
+	/* Small version of the lineup card's logo placeholder. */
+	.project-logo-placeholder {
+		display: grid;
+		place-items: center;
+		width: var(--space-12);
+		height: var(--space-12);
+		border: var(--border-strong);
+		border-radius: var(--space-3);
+		background: var(--bg);
+		color: var(--muted);
+	}
+
+	.project-logo-placeholder .label {
+		font-size: 0.5625rem;
+		letter-spacing: 0.05em;
+	}
+</style>

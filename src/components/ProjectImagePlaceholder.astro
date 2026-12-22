@@ -1,0 +1,39 @@
+---
+// Stands in for a project screenshot that hasn't been supplied, in the image
+// frame and in the viewer: the lineup cards' hatching at a larger scale, with a
+// label.
+interface Props {
+	label?: string;
+}
+
+const { label = 'Image placeholder' } = Astro.props;
+---
+
+<div class="image-placeholder">
+	<p class="label image-placeholder-label">{label}</p>
+</div>
+
+<style>
+	.image-placeholder {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: 100%;
+		aspect-ratio: 16 / 9;
+	}
+
+	.image-placeholder::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 28px);
+	}
+
+	.image-placeholder-label {
+		position: relative;
+		padding: var(--space-2) var(--space-3);
+		border: var(--border);
+		background: var(--bg);
+		color: var(--muted);
+	}
+</style>

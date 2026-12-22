@@ -1,0 +1,271 @@
+---
+// Opening of a project detail page: logo, name, description, the project
+// information row, and for live projects the link to the live product. All
+// content comes from the project's entry in src/data/projects.ts.
+import ProjectLogo from './ProjectLogo.astro';
+import { projectAccentStyle, type Project } from '../data/projects';
+
+interface Props {
+	project: Project;
+}
+
+const { project } = Astro.props;
+const { liveUrl, liveLabel = 'View live product' } = project;
+const isLive = project.type === 'live-project';
+
+const details = [
+	{ label: 'Role', value: project.role },
+	{ label: 'Team', value: project.team },
+	{ label: 'Scope', value: project.scope },
+	{ label: 'Platforms', value: project.platforms },
+	{ label: 'Years', value: project.years },
+];
+---
+
+<section class="project-intro" aria-labelledby="project-title">
+	<div class="project-intro-frame heading-panel">
+		{/* The logo is decorative here: the project name follows it as the heading. */}
+		<div class="project-intro-logo"><ProjectLogo project={project} /></div>
+		<h1 class="project-title" id="project-title">{project.name}</h1>
+		<p class="project-description">{project.description}</p>
+
+		<dl class="project-details">
+			{
+				details.map(({ label, value }) => (
+					<div class="project-detail">
+						<dt class="label project-detail-label">{label}</dt>
+						<dd class="project-detail-value">{value}</dd>
+					</div>
+				))
+			}
+		</dl>
+
+		{
+			isLive && (
+				<p class="project-live-row">
+					{liveUrl ? (
+						<a class="project-live mono" href={liveUrl} target="_blank" rel="noopener" style={projectAccentStyle(project)}>
+							<span class="project-live-dot" aria-hidden="true" />
+							<span class="project-live-text">{liveLabel}</span>
+							<span class="visually-hidden"> (opens in a new tab)</span>
+						</a>
+					) : (
+						<span class="project-live project-live-placeholder mono">
+							<span class="project-live-dot" aria-hidden="true" />
+							Live product link coming soon
+						</span>
+					)}
+				</p>
+			)
+		}
+	</div>
+</section>
+
+<style>
+	/* Content column with fine side borders, like the homepage sections. */
+	.project-intro-frame {
+		max-width: var(--content-max);
+		margin-inline: auto;
+		padding: var(--space-14) var(--space-6);
+		border-inline: var(--border);
+		text-align: center;
+	}
+
+	.project-intro-logo {
+		display: grid;
+		justify-items: center;
+	}
+
+	@media (min-width: 48rem) {
+		.project-intro-frame {
+			padding: var(--space-20) var(--space-10);
+		}
+	}
+
+	.project-title {
+		max-width: 60rem;
+		margin: var(--space-6) auto 0;
+		font-size: var(--text-5xl);
+		font-weight: 500;
+		line-height: var(--leading-display-2);
+		letter-spacing: var(--tracking-display-2);
+		overflow-wrap: break-word;
+		text-wrap: balance;
+	}
+
+	@media (min-width: 40rem) {
+		.project-title {
+			font-size: var(--text-6xl);
+		}
+	}
+
+	@media (min-width: 48rem) {
+		.project-title {
+			font-size: var(--text-7xl);
+		}
+	}
+
+	/* Same body style as the homepage introductions. */
+	.project-description {
+		max-width: 36rem;
+		margin: var(--space-6) auto 0;
+		font-size: var(--text-lg);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+
+	/* Information row: a compact, centered group. Values stay on one line, so the
+	   number of columns follows the space they need: one, two from 32rem, three from
+	   48rem (a shorter last row is centered), then all five from 64rem, each as wide
+	   as its value. The rows stretch, so dividers in a row match its tallest column. */
+	.project-details {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		row-gap: var(--space-8);
+		max-width: 52rem;
+		margin: var(--space-14) auto 0;
+	}
+
+	.project-detail {
+		flex: 0 0 100%;
+		padding-inline: var(--space-4);
+		white-space: nowrap;
+	}
+
+	.project-detail-label {
+		color: var(--muted);
+	}
+
+	.project-detail-value {
+		margin: var(--space-2) 0 0;
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-leading);
+	}
+
+	/* Dividers between columns: none after the last of a row, or after the fifth. */
+	@media (min-width: 32rem) and (max-width: 47.99rem) {
+		.project-detail {
+			flex-basis: 50%;
+		}
+
+		.project-detail:nth-child(odd):not(:last-child) {
+			border-right: var(--border);
+		}
+	}
+
+	@media (min-width: 48rem) and (max-width: 63.99rem) {
+		.project-detail {
+			flex-basis: calc(100% / 3);
+		}
+
+		.project-detail:not(:nth-child(3n), :last-child) {
+			border-right: var(--border);
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.project-details {
+			flex-wrap: nowrap;
+			max-width: none;
+		}
+
+		.project-detail {
+			flex-basis: auto;
+			min-width: 9rem;
+		}
+
+		.project-detail:not(:last-child) {
+			border-right: var(--border);
+		}
+	}
+
+	/* Live product link, live projects only: the dot and the text in Geist Mono at
+	   body size. */
+	.project-live-row {
+		display: flex;
+		justify-content: center;
+		margin-top: var(--space-10);
+	}
+
+	.project-live {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		padding: var(--space-2) var(--space-3);
+		color: var(--ink);
+		font-size: var(--text-base);
+		font-weight: 500;
+		line-height: var(--text-base-leading);
+		text-decoration: none;
+		transition: color var(--transition-default);
+	}
+
+	.project-live-placeholder {
+		color: var(--muted);
+	}
+
+	.project-live-text {
+		text-decoration: underline 1px var(--line-strong);
+		text-underline-offset: 0.2em;
+	}
+
+	/* Hover and keyboard focus: the text takes the project's accent. Focus also
+	   shows the site's focus outline. */
+	@media (hover: hover) {
+		a.project-live:hover {
+			color: var(--project-text, var(--accent-ink));
+		}
+
+		a.project-live:hover .project-live-text {
+			text-decoration-color: currentColor;
+		}
+	}
+
+	a.project-live:focus-visible {
+		color: var(--project-text, var(--accent-ink));
+	}
+
+	a.project-live:focus-visible .project-live-text {
+		text-decoration-color: currentColor;
+	}
+
+	/* Small, soft status dot with a faint steady glow. The pulse is a second disc
+	   that grows out from the center and fades; with reduced motion only the glow
+	   shows. */
+	.project-live-dot {
+		--dot-color: color-mix(in oklab, var(--success) 60%, white);
+		position: relative;
+		flex: none;
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: var(--dot-color);
+		box-shadow: 0 0 5px color-mix(in oklab, var(--dot-color) 40%, transparent);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.project-live-dot::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+			border-radius: 50%;
+			background: var(--dot-color);
+			animation: live-pulse 2.4s var(--ease-out) infinite;
+		}
+	}
+
+	@keyframes live-pulse {
+		0% {
+			opacity: 0.3;
+			transform: scale(1);
+		}
+
+		70%,
+		100% {
+			opacity: 0;
+			transform: scale(2.5);
+		}
+	}
+</style>

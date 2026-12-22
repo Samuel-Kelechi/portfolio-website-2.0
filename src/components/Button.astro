@@ -3,8 +3,10 @@ interface Props {
 	/** A link when set; otherwise a <button> (for actions such as opening the contact modal). */
 	href?: string;
 	variant?: 'primary' | 'secondary';
-	/** Optional decorative icon before the label: a chat bubble or a 2×2 grid. */
-	icon?: 'chat' | 'grid';
+	/** Optional decorative icon before the label: a chat bubble, a 2×2 grid, or a download arrow. */
+	icon?: 'chat' | 'grid' | 'download';
+	/** Link only: download the file instead of opening it, saved under this name. */
+	download?: string;
 	class?: string;
 	/** Button only. Defaults to "button". */
 	type?: 'button' | 'submit';
@@ -14,9 +16,9 @@ interface Props {
 	[data: `data-${string}`]: string | boolean | undefined;
 }
 
-const { href, variant = 'primary', icon, class: className, type = 'button', disabled, ...attrs } = Astro.props;
+const { href, variant = 'primary', icon, class: className, type = 'button', disabled, download, ...attrs } = Astro.props;
 const Tag = href ? 'a' : 'button';
-const tagProps = href ? { href } : { type, disabled };
+const tagProps = href ? { href, download } : { type, disabled };
 ---
 
 <Tag {...tagProps} {...attrs} class:list={['button', `button--${variant}`, className]}>
@@ -38,6 +40,7 @@ const tagProps = href ? { href } : { type, disabled };
 				{icon === 'chat' && (
 					<path d="M6 4h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 4v-4a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" />
 				)}
+				{icon === 'download' && <path d="M12 3.5v12m-5-5 5 5 5-5M4.5 20.5h15" />}
 				{icon === 'grid' && (
 					<>
 						<rect x="3.5" y="3.5" width="7" height="7" rx="1" />

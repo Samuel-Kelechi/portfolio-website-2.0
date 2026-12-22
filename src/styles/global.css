@@ -166,6 +166,12 @@ button {
   91.667% { transform: translate(10.39px, -6px); }
 }
 
+/* Section heading panel: the framed introduction at the top of a homepage
+   section. Solid, so the moving texture doesn't show through. */
+.heading-panel {
+  background: var(--heading-panel-bg);
+}
+
 /* Page container */
 .container {
   width: 100%;

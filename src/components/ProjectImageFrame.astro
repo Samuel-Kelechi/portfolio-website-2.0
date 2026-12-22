@@ -1,0 +1,207 @@
+---
+// Frame for one project screenshot: an outer border with corner dots, optional
+// text above the image, the image inside an inner border, then its number beside
+// a short heading and caption. Without a src it shows a labeled placeholder. A
+// comparison image also has an Old / New toggle above it, at the right.
+//
+// Clicking the image or placeholder opens it in ProjectImageViewer.astro, which
+// ProjectImages.astro adds once for all the frames.
+import ProjectImageToggle from './ProjectImageToggle.astro';
+import ProjectImageVersions from './ProjectImageVersions.astro';
+import type { ProjectImage } from '../data/projects';
+
+interface Props {
+	image: ProjectImage;
+	/** Position in the project's image list, from 1. Shown as "01", "02"... */
+	position: number;
+}
+
+const { image, position } = Astro.props;
+const number = String(position).padStart(2, '0');
+---
+
+<figure class="frame">
+	{
+		image.comparison ? (
+			<div class="frame-top">
+				{image.note && <p class="label frame-note">{image.note}</p>}
+				<ProjectImageToggle index={position - 1} />
+			</div>
+		) : (
+			image.note && <p class="label frame-note">{image.note}</p>
+		)
+	}
+	<div class="frame-media">
+		<div class="frame-image">
+			<ProjectImageVersions image={image} index={position - 1} loading={position === 1 ? 'eager' : 'lazy'} />
+		</div>
+		<button
+			type="button"
+			class="frame-open"
+			aria-label={`View image ${number} larger: ${image.heading}`}
+			aria-haspopup="dialog"
+			aria-controls="image-viewer"
+			data-viewer-open
+		>
+		</button>
+	</div>
+	<figcaption class="frame-caption">
+		<span class="label frame-number">{number}</span>
+		<div class="frame-text">
+			<h2 class="frame-heading">{image.heading}</h2>
+			<p class="frame-description">{image.caption}</p>
+		</div>
+	</figcaption>
+</figure>
+
+<style>
+	.frame {
+		--frame-padding: var(--space-4);
+		--dot: 4px;
+		position: relative;
+		margin: 0;
+		padding: var(--frame-padding);
+		border: var(--border-strong);
+		background: var(--bg-raised);
+		transition: border-color var(--duration-300) var(--ease-out);
+	}
+
+	@media (min-width: 48rem) {
+		.frame {
+			--frame-padding: var(--space-6);
+			--dot: 6px;
+		}
+	}
+
+	/* Corner dots, centered in the padding at each corner. Drawn as a background,
+	   so there is nothing for screen readers or the pointer. */
+	.frame::before {
+		--dot-fill: radial-gradient(circle closest-side, var(--line-strong) calc(100% - 0.5px), transparent);
+		content: '';
+		position: absolute;
+		inset: calc((var(--frame-padding) - var(--dot)) / 2);
+		pointer-events: none;
+		background:
+			var(--dot-fill) left top,
+			var(--dot-fill) right top,
+			var(--dot-fill) left bottom,
+			var(--dot-fill) right bottom;
+		background-size: var(--dot) var(--dot);
+		background-repeat: no-repeat;
+	}
+
+	/* Optional text above the image. Takes no space when there is none. */
+	.frame-note {
+		margin-bottom: var(--space-3);
+		color: var(--muted);
+		overflow-wrap: break-word;
+	}
+
+	/* Comparison images: the note, if any, and the toggle at the right. */
+	.frame-top {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-4);
+		margin-bottom: var(--space-3);
+	}
+
+	.frame-top .frame-note {
+		flex: 1;
+		min-width: 0;
+		margin-bottom: 0;
+	}
+
+	.frame-media {
+		position: relative;
+	}
+
+	/* Invisible button over the whole image: opens the viewer. Outside the clipped
+	   area, so its focus ring shows in full. */
+	.frame-open {
+		position: absolute;
+		inset: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		cursor: zoom-in;
+	}
+
+	/* Clips the hover zoom at the inner border. */
+	.frame-image {
+		overflow: hidden;
+		border: var(--border);
+		background: var(--bg-sunken);
+	}
+
+	/* Whole image at its own proportions, never cropped or stretched. Tall images
+	   stop at 60rem and are centered. 16:9 only reserves space while loading. */
+	.frame-image :global(img) {
+		width: 100%;
+		height: auto;
+		max-height: 60rem;
+		aspect-ratio: auto 16 / 9;
+		object-fit: contain;
+	}
+
+	/* Hover, for every image: the outer border takes the accent color and the image
+	   (or the placeholder's hatching) zooms in slightly. Captions don't move. No
+	   zoom with reduced motion. */
+	@media (hover: hover) {
+		.frame:hover {
+			border-color: var(--accent);
+		}
+	}
+
+	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+		.frame-image :global(img),
+		.frame-image :global(.image-placeholder::before) {
+			transition: transform var(--duration-500) var(--ease-out);
+		}
+
+		.frame:hover .frame-image :global(img),
+		.frame:hover .frame-image :global(.image-placeholder::before) {
+			transform: scale(1.04);
+		}
+	}
+
+	/* Ruled off from the image, like the bars elsewhere on the site. */
+	.frame-caption {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: start;
+		gap: var(--space-4);
+		margin-top: var(--frame-padding);
+		padding-top: var(--space-4);
+		border-top: var(--border);
+	}
+
+	/* Filled number box, the same inverted badge as the homepage cards. */
+	.frame-number {
+		padding: var(--space-1) var(--space-2);
+		background: var(--invert-bg);
+		color: var(--invert-fg);
+		font-weight: 700;
+		line-height: 1rem;
+	}
+
+	.frame-text {
+		max-width: 40rem;
+		overflow-wrap: break-word;
+	}
+
+	/* Its line is as tall as the number box, so the two line up. */
+	.frame-heading {
+		font-size: var(--text-base);
+		line-height: var(--text-base-leading);
+	}
+
+	.frame-description {
+		margin-top: var(--space-1);
+		font-size: var(--text-sm);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+</style>

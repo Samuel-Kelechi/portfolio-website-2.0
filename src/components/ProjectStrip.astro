@@ -1,5 +1,5 @@
 ---
-// TEMPORARY: placeholder project previews. Replace with real project previews
+// TEMPORARY: mostly placeholder project previews. Replace with real project previews
 // (see docs/CONTENT_INVENTORY.md) before launch.
 // Motion: the cards drift left to right in a seamless CSS loop, using a second,
 // screen-reader-hidden copy of the list. With reduced motion the strip is static.
@@ -11,15 +11,17 @@ interface Props {
 
 const { label = 'Project previews (placeholders)' } = Astro.props;
 
-// One abstract placeholder icon per placeholder project in src/data/projects.ts
-// (01–04 case studies, 05–08 live projects). Not project logos.
+// One icon per project in src/data/projects.ts (01–04 case studies, 05–08 live
+// projects): its logo, or an abstract placeholder mark until it has one.
+import ProjectLogo from './ProjectLogo.astro';
 import { projects as allProjects, projectTypeLabels } from '../data/projects';
 
 const marks = ['circle', 'square', 'bars', 'ring', 'diagonal', 'grid', 'arc', 'dot'] as const;
 const projects = allProjects.map((project, i) => ({
+	project,
 	mark: marks[i % marks.length],
 	type: project.type,
-	iconLabel: `${project.name}, ${projectTypeLabels[project.type].toLowerCase()}: placeholder icon`,
+	iconLabel: `${project.name}, ${projectTypeLabels[project.type].toLowerCase()}: ${project.logo ? 'logo' : 'placeholder icon'}`,
 }));
 ---
 
@@ -27,14 +29,16 @@ const projects = allProjects.map((project, i) => ({
 	<div class="track">
 		{[false, true].map((isClone) => (
 			<ul class:list={['frames', { 'frames--clone': isClone }]} role="list" aria-hidden={isClone ? 'true' : undefined}>
-				{projects.map((project) => (
+				{projects.map(({ project, mark, type, iconLabel }) => (
 					<li class="frame">
 						<div class="shot">
 							<div
-								class:list={['mark', `mark--${project.mark}`, `mark-type--${project.type}`]}
+								class:list={['mark', project.logo ? 'mark--logo' : `mark--${mark}`, `mark-type--${type}`]}
 								role="img"
-								aria-label={project.iconLabel}
-							></div>
+								aria-label={iconLabel}
+							>
+								{project.logo && <ProjectLogo project={project} />}
+							</div>
 						</div>
 					</li>
 				))}
@@ -185,6 +189,17 @@ const projects = allProjects.map((project, i) => ({
 	/* Live projects get a dashed outline, to tell the two groups apart without text. */
 	.mark-type--live-project {
 		border-style: dashed;
+	}
+
+	/* A project's logo, centered in the tile. */
+	.mark--logo {
+		display: grid;
+		place-items: center;
+	}
+
+	.mark--logo :global(.project-logo) {
+		max-width: var(--space-10);
+		height: var(--space-10);
 	}
 
 	.mark::before,

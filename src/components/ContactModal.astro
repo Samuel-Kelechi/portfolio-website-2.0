@@ -10,9 +10,7 @@
  * dashboard. "Email me directly" is a mailto: link.
  */
 import Button from './Button.astro';
-
-const CONTACT_EMAIL = 'samuelkelechinwankwo@gmail.com';
-const mailtoHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Portfolio inquiry')}`;
+import { CONTACT_MAILTO } from '../data/contact';
 ---
 
 <dialog class="contact-modal" id="contact-modal" aria-labelledby="contact-modal-title" data-contact-modal>
@@ -86,7 +84,7 @@ const mailtoHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Portfo
 		</p>
 
 		<div class="contact-actions">
-			<Button href={mailtoHref} variant="secondary">Email me directly</Button>
+			<Button href={CONTACT_MAILTO} variant="secondary">Email me directly</Button>
 			<span class="label contact-meta contact-or">or</span>
 			<Button type="submit" disabled data-contact-send>Send</Button>
 		</div>

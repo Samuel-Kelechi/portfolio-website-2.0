@@ -1,0 +1,52 @@
+---
+// A project's screenshots, in order, each in its own frame. The list comes from
+// `images` in src/data/projects.ts; numbers follow the order of the list. The
+// frames share one larger viewer.
+import ProjectImageFrame from './ProjectImageFrame.astro';
+import ProjectImageViewer from './ProjectImageViewer.astro';
+import type { Project } from '../data/projects';
+
+interface Props {
+	project: Project;
+}
+
+const { images } = Astro.props.project;
+---
+
+{
+	images.length > 0 && (
+		<section class="project-images" aria-label="Project images">
+			<div class="project-images-frame">
+				{images.map((image, index) => (
+					<ProjectImageFrame image={image} position={index + 1} />
+				))}
+			</div>
+			<ProjectImageViewer images={images} />
+		</section>
+	)
+}
+
+<style>
+	/* The section after it draws its own top border. */
+	.project-images {
+		border-top: var(--border);
+	}
+
+	/* Same content column, side lines, and side padding as the introduction. */
+	.project-images-frame {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-6);
+		max-width: var(--content-max);
+		margin-inline: auto;
+		padding: var(--space-6);
+		border-inline: var(--border);
+	}
+
+	@media (min-width: 48rem) {
+		.project-images-frame {
+			gap: var(--space-10);
+			padding: var(--space-10);
+		}
+	}
+</style>

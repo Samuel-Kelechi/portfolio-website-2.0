@@ -1,0 +1,301 @@
+---
+// Site footer, on the homepage and project detail pages. Layout follows the reference's
+// footer: a framed grid of solid cells separated by 1px lines. One cell with the
+// name, a supporting line, social icons, and the email; then Navigation and
+// Projects lists.
+//
+// Social icons show without links until the profile URLs are supplied (see
+// src/data/contact.ts). Project names are the placeholders from projects.ts.
+import { CONTACT_EMAIL, CONTACT_MAILTO, socialProfiles } from '../data/contact';
+import { projects, projectHref } from '../data/projects';
+
+// Work and Get to know me use the header's smooth scrolling (data-section-link).
+// The Playground isn't built yet, so it points at the same placeholder anchor as
+// the header link.
+const navigation = [
+	{ href: '/', label: 'Home', home: true },
+	{ href: '/#work', label: 'Work', section: true },
+	{ href: '/#about', label: 'Get to Know Me', section: true },
+	{ href: '/resume/', label: 'My CV' },
+	{ href: '/#playground', label: 'The Playground' },
+];
+---
+
+<footer class="site-footer">
+	<div class="footer-frame">
+		<div class="footer-grid">
+			<div class="footer-cell footer-brand">
+				<p class="footer-name display">Samuel Kelechi</p>
+				<p class="footer-tagline">Product Designer and Developer</p>
+				<ul class="footer-social" aria-label="Social profiles">
+					{
+						socialProfiles.map((profile) => {
+							const icons = (
+								<>
+									<img class:list={[{ 'icon-light': profile.icon.dark, 'icon-mono': profile.icon.mono }]} src={profile.icon.light} alt={profile.name} width={profile.icon.width} height={profile.icon.height} loading="lazy" decoding="async" />
+									{profile.icon.dark && <img class="icon-dark" src={profile.icon.dark} alt={profile.name} width={profile.icon.width} height={profile.icon.height} loading="lazy" decoding="async" />}
+								</>
+							);
+							return (
+								<li>
+									{profile.href ? (
+										<a class="footer-social-link" href={profile.href} rel="me noopener" target="_blank">
+											{icons}
+										</a>
+									) : (
+										<span class="footer-social-icon">{icons}</span>
+									)}
+								</li>
+							);
+						})
+					}
+				</ul>
+				<a class="label footer-email" href={CONTACT_MAILTO}>{CONTACT_EMAIL}</a>
+			</div>
+
+			<nav class="footer-cell footer-nav" aria-labelledby="footer-nav-title">
+				<p class="label footer-label" id="footer-nav-title">Navigation</p>
+				<ul class="footer-list">
+					{
+						navigation.map((item) => (
+							<li>
+								<a
+									class="footer-link"
+									href={item.href}
+									data-section-link={item.section ? '' : undefined}
+									data-footer-home={item.home ? '' : undefined}
+								>
+									{item.label}
+								</a>
+							</li>
+						))
+					}
+				</ul>
+			</nav>
+
+			<nav class="footer-cell footer-nav" aria-labelledby="footer-projects-title">
+				<p class="label footer-label" id="footer-projects-title">Projects</p>
+				<ul class="footer-list">
+					{
+						projects.map((project) => (
+							<li>
+								<a class="footer-link" href={projectHref(project)}>
+									{project.name}
+								</a>
+							</li>
+						))
+					}
+				</ul>
+			</nav>
+		</div>
+		<div class="footer-bar">
+			<p class="label footer-copyright">© 2026 samuelkelechi</p>
+			<p class="label footer-motto">Anything is possible.</p>
+		</div>
+	</div>
+</footer>
+
+<style>
+	/* Full-width top border, then the 1280px column with side borders and a
+	   bottom border, which closes the page frame. */
+	.site-footer {
+		border-top: var(--border);
+	}
+
+	.footer-frame {
+		max-width: var(--content-max);
+		margin-inline: auto;
+		border-inline: var(--border);
+		border-bottom: var(--border);
+	}
+
+	/* 1px gaps over --line draw the lines between cells. One column; from 48rem
+	   the brand cell spans the top and the two lists sit side by side; from
+	   64rem, three columns. */
+	.footer-grid {
+		display: grid;
+		gap: var(--border-width);
+		background: var(--line);
+	}
+
+	@media (min-width: 48rem) {
+		.footer-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.footer-brand {
+			grid-column: 1 / -1;
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.footer-grid {
+			grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+		}
+
+		.footer-brand {
+			grid-column: auto;
+		}
+	}
+
+	/* Solid cells, as in the reference, so the texture doesn't show inside. */
+	.footer-cell {
+		padding: var(--space-6);
+		background: var(--bg);
+	}
+
+	@media (min-width: 48rem) {
+		.footer-brand {
+			padding: var(--space-10);
+		}
+
+		.footer-nav {
+			padding: var(--space-8);
+		}
+	}
+
+	.footer-name {
+		font-size: var(--text-2xl);
+		line-height: 1;
+		letter-spacing: var(--tracking-display-1);
+		color: var(--ink-strong);
+	}
+
+	.footer-tagline {
+		max-width: 20rem;
+		margin-top: var(--space-2);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	.footer-social {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-4);
+		margin: var(--space-6) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.footer-social-icon,
+	.footer-social-link {
+		display: flex;
+	}
+
+	/* The icons are the brands' black and white files, one per theme. */
+	.icon-dark,
+	:global(:root[data-theme='dark']) .icon-light {
+		display: none;
+	}
+
+	:global(:root[data-theme='dark']) .icon-dark {
+		display: block;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme='light'])) .icon-light {
+			display: none;
+		}
+
+		:global(:root:not([data-theme='light'])) .icon-dark {
+			display: block;
+		}
+	}
+
+	/* Brands without black and white files (Substack, Facebook): the shape in
+	   black on light and white on dark, to match the others. */
+	.icon-mono {
+		filter: brightness(0);
+	}
+
+	:global(:root[data-theme='dark']) .icon-mono {
+		filter: brightness(0) invert(1);
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme='light'])) .icon-mono {
+			filter: brightness(0) invert(1);
+		}
+	}
+
+	.footer-email {
+		display: inline-block;
+		margin-top: var(--space-6);
+		overflow-wrap: anywhere;
+	}
+
+	.footer-email,
+	.footer-link {
+		color: var(--muted);
+		text-decoration: none;
+		transition: color var(--transition-default);
+	}
+
+	.footer-email:hover,
+	.footer-link:hover {
+		color: var(--ink);
+	}
+
+	/* The reference uses its faint color here; --muted keeps label-size text legible. */
+	.footer-label {
+		color: var(--muted);
+	}
+
+	/* Bottom bar, below the columns: the copyright line at the left and the motto
+	   at the far right. If they don't fit on one line, the motto wraps to its own
+	   line, still at the right. */
+	.footer-bar {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: var(--space-2) var(--space-6);
+		padding: var(--space-4) var(--space-6);
+		border-top: var(--border);
+		background: var(--bg);
+	}
+
+	@media (min-width: 48rem) {
+		.footer-bar {
+			padding-inline: var(--space-10);
+		}
+	}
+
+	.footer-copyright,
+	.footer-motto {
+		color: var(--muted);
+	}
+
+	.footer-motto {
+		margin-left: auto;
+		text-align: right;
+	}
+
+	.footer-list {
+		display: flex;
+		flex-direction: column;
+		gap: calc(var(--space) * 2.5);
+		margin: var(--space-4) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+</style>
+
+<script>
+	// Home: on the homepage, scroll smoothly back to the top instead of reloading.
+	const home = document.querySelector<HTMLAnchorElement>('[data-footer-home]');
+	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+	home?.addEventListener('click', (event) => {
+		if (window.location.pathname !== '/' || event.button !== 0) return;
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		event.preventDefault();
+		history.pushState(null, '', '/');
+		window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+		const main = document.getElementById('main');
+		if (main) {
+			if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+			main.focus({ preventScroll: true });
+		}
+	});
+</script>

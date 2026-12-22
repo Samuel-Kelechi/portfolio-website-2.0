@@ -4,7 +4,7 @@ import HeroInsight from './HeroInsight.astro';
 import ProjectStrip from './ProjectStrip.astro';
 ---
 
-<section class="hero" aria-labelledby="hero-title">
+<section class="hero" id="home" aria-labelledby="hero-title">
 	<div class="container hero-inner">
 		<div class="hero-content">
 			<h1 class="hero-title" id="hero-title"><span class="hero-accent">Designing</span> ideas. <span class="hero-accent">Building</span> products</h1>
@@ -32,6 +32,7 @@ import ProjectStrip from './ProjectStrip.astro';
 		justify-content: center;
 		gap: var(--space-14);
 		min-height: calc(100svh - var(--nav-height));
+		scroll-margin-top: var(--nav-height);
 		padding-block: var(--space-10);
 	}
 

@@ -5,14 +5,20 @@ import Hero from '../components/Hero.astro';
 import WorksIntro from '../components/WorksIntro.astro';
 import Lineup from '../components/Lineup.astro';
 import About from '../components/About.astro';
+import Tools from '../components/Tools.astro';
+import Footer from '../components/Footer.astro';
+import SectionRail from '../components/SectionRail.astro';
 ---
 
 <BaseLayout title="Product Designer & Developer" textured>
 	<Header />
+	<SectionRail />
 	<main id="main">
 		<Hero />
 		<WorksIntro />
 		<Lineup />
 		<About />
+		<Tools />
 	</main>
+	<Footer />
 </BaseLayout>

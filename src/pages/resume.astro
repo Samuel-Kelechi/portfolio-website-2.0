@@ -1,54 +1,203 @@
 ---
-// Resume page (/resume/). A placeholder until the user supplies the resume.
+// "My CV" page (/resume/; the URL keeps its original name). Built from the
+// user's content only; sections are added as the user supplies them.
 //
-// To add the resume later:
-// - PDF: put the file in public/ (e.g. public/resume.pdf) and set `pdfHref`
-//   to its path. A download button and an embedded preview then appear.
-// - Written content: add sections inside the "resume-content" block below,
-//   each with its own SectionBar (e.g. "01 / Experience").
-// Don't invent resume details. Remove `noindex` once real content is in.
+// Layout: the page heading, then two columns (about 65% / 35% from 48rem,
+// stacked below): name, role, and Summary on the left; contact details and
+// Skills on the right.
+//
+// - PDF: "Download PDF" serves /Samuel-Kelechi-CV.pdf, printed from this page
+//   by scripts/build-cv-pdf.mjs after `npm run build` (see the @media print
+//   rules below). Don't edit the PDF by hand.
+// - Contact rows, experience, skills, tools, languages, and education: edit the lists in src/data/cv.ts.
+//   Don't invent CV details.
+// Remove `noindex` once the CV is complete.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from '../components/Header.astro';
 import Button from '../components/Button.astro';
-import SectionBar from '../components/SectionBar.astro';
+import { cvDetails, cvEducation, cvExperience, cvLanguages, cvSkills, cvTools, type CvChipGroup, type CvIcon } from '../data/cv';
 
-const pdfHref: string | undefined = undefined;
+const pdfFile = 'Samuel-Kelechi-CV.pdf';
+
+// The user's wording, verbatim.
+const intro = "Yes, I have a CV too. Apparently, building cool things isn't enough. You need documentation.";
+
+// The user's wording, verbatim.
+const summary =
+	'I am a multidisciplinary Product Designer & Developer with a background in law and a strong interest in building thoughtful, functional, and user-centred digital products. I combine product design, technical problem-solving, and analytical thinking to translate complex problems into intuitive experiences and practical solutions. I am experienced in interface design, prototyping, design systems, and AI-assisted product development, with a growing focus on frontend engineering, fintech, and workflow automation. I bring a meticulous, detail-oriented approach to product development, whilst balancing user needs, business objectives, and technical feasibility. I also need to mention that I am curious, adaptable, and committed to continuous learning and building products that create meaningful value.';
+
+// 16px line icons, drawn in the text's muted color.
+const icons: Record<CvIcon, string> = {
+	location:
+		'<path d="M8 14.5s4.5-4.2 4.5-7.75a4.5 4.5 0 0 0-9 0C3.5 10.3 8 14.5 8 14.5Z"/><circle cx="8" cy="6.75" r="1.6"/>',
+	mail: '<rect x="1.75" y="3.25" width="12.5" height="9.5"/><path d="m2 3.75 6 4.75 6-4.75"/>',
+	linkedin:
+		'<rect x="1.75" y="1.75" width="12.5" height="12.5" rx="1.5"/><path d="M5 7v4.5M5 4.75v.01M7.75 11.5V7m0 2.25c0-1.25.8-2.25 2-2.25s1.75.9 1.75 2.25v2.25"/>',
+	globe: '<circle cx="8" cy="8" r="6.25"/><path d="M1.75 8h12.5M8 1.75c-3.2 3.6-3.2 8.9 0 12.5m0-12.5c3.2 3.6 3.2 8.9 0 12.5"/>',
+	briefcase: '<rect x="1.75" y="4.75" width="12.5" height="8.5"/><path d="M5.75 4.75v-2h4.5v2M1.75 8.5h12.5"/>',
+	building:
+		'<path d="M2.75 14.25V1.75h7v12.5m0-8h3.5v8M1.25 14.25h13.5M5 4.5h2M5 7h2M5 9.5h2"/>',
+};
+
+const chipGroups = [
+	{ id: 'cv-skills', title: 'Skills', groups: cvSkills },
+	{ id: 'cv-tools', title: 'Tools', groups: cvTools },
+] satisfies { id: string; title: string; groups: CvChipGroup[] }[];
 ---
 
-<BaseLayout title="Resume" noindex textured>
+<BaseLayout title="My CV" noindex textured>
 	<Header />
 	<main id="main" class="resume">
 		<div class="resume-frame">
-			<div class="resume-body">
-				<h1 class="resume-title">Resume</h1>
-				{
-					pdfHref ? (
-						<div class="resume-actions">
-							<Button href={pdfHref}>Download resume (PDF)</Button>
-						</div>
-					) : (
-						<p class="resume-note">
-							<span class="label resume-tag">Placeholder</span> Resume coming soon.
-						</p>
-					)
-				}
+			<div class="resume-head" data-resume-head>
+				<h1 class="resume-title">My CV</h1>
+				<Button href={`/${pdfFile}`} download={pdfFile} variant="secondary" icon="download" class="resume-download">
+					Download PDF
+				</Button>
 			</div>
+			<p class="resume-intro">{intro}</p>
 
-			<div class="resume-content">
-				<SectionBar number="01" title="Resume" />
-				<div class="resume-body">
-					{
-						pdfHref ? (
-							<iframe class="resume-pdf" src={pdfHref} title="Resume (PDF)" loading="lazy" />
-						) : (
-							<p class="resume-note">The full resume will be added here.</p>
-						)
-					}
+			<div class="resume-body resume-columns">
+				<div class="resume-main">
+					<h2 class="cv-name">Samuel Kelechi</h2>
+					<p class="cv-tagline">Product Designer &amp; Developer</p>
+
+					<section class="cv-section" aria-labelledby="cv-summary">
+						<h3 class="label cv-heading" id="cv-summary">Summary</h3>
+						<p class="cv-text">{summary}</p>
+					</section>
+
+					<section class="cv-section" aria-labelledby="cv-experience">
+						<h3 class="label cv-heading" id="cv-experience">Experience</h3>
+						{
+							cvExperience.map(({ role, context, dates, points }) => (
+								<article class="cv-role">
+									<h4 class="cv-role-title">
+										{role} <span class="cv-role-divider">|</span> {context}
+									</h4>
+									<p class="label cv-role-dates">{dates}</p>
+									<ul class="cv-points">
+										{points.map((point) => (
+											<li>{point}</li>
+										))}
+									</ul>
+								</article>
+							))
+						}
+					</section>
 				</div>
+
+				<aside class="resume-side" aria-label="Contact and skills">
+					<address class="cv-contact">
+						{
+							cvDetails.map(({ icon, text, href, srLabel }) => {
+								const label = srLabel && <span class="visually-hidden">{srLabel}: </span>;
+								return (
+									<p class="cv-contact-item">
+										<svg
+											class="cv-icon"
+											viewBox="0 0 16 16"
+											width="16"
+											height="16"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="1.25"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											aria-hidden="true"
+											focusable="false"
+											set:html={icons[icon]}
+										/>
+										{href ? (
+											<a class="cv-link" href={href}>
+												{label}
+												{text}
+											</a>
+										) : (
+											<span>
+												{label}
+												{text}
+											</span>
+										)}
+									</p>
+								);
+							})
+						}
+					</address>
+
+					{
+						chipGroups.map(({ id, title, groups }) => (
+							<section class="cv-section" aria-labelledby={id}>
+								<h3 class="label cv-heading" id={id}>
+									{title}
+								</h3>
+								{groups.map((group) => (
+									<div class="cv-group">
+										<h4 class="label cv-group-label">{group.label}</h4>
+										<ul class="cv-chips" role="list">
+											{group.items.map((item) => (
+												<li class="label cv-chip">{item}</li>
+											))}
+										</ul>
+									</div>
+								))}
+							</section>
+						))
+					}
+
+					<section class="cv-section" aria-labelledby="cv-languages">
+						<h3 class="label cv-heading" id="cv-languages">Languages</h3>
+						<dl class="cv-languages">
+							{
+								cvLanguages.map(({ name, level }) => (
+									<div class="cv-language">
+										<dt class="cv-language-name">{name}:</dt>
+										<dd class="cv-language-level">{level}</dd>
+									</div>
+								))
+							}
+						</dl>
+					</section>
+
+					<section class="cv-section" aria-labelledby="cv-education">
+						<h3 class="label cv-heading" id="cv-education">Education</h3>
+						<div class="cv-education">
+							{
+								cvEducation.map(({ institution, qualification, dates, grade }) => (
+									<article class="cv-edu">
+										<h4 class="cv-edu-name">{institution}</h4>
+										<p class="cv-edu-qualification">{qualification}</p>
+										<p class="label cv-edu-dates">{dates}</p>
+										{grade && <p class="cv-edu-grade">{grade}</p>}
+									</article>
+								))
+							}
+						</div>
+					</section>
+				</aside>
 			</div>
 		</div>
 	</main>
 </BaseLayout>
+
+<script>
+	// Marks the heading row while it's stuck, for its hairline.
+	const head = document.querySelector<HTMLElement>('[data-resume-head]');
+	if (head) {
+		let frame = 0;
+		const update = () => {
+			frame = 0;
+			const top = parseFloat(getComputedStyle(head).top);
+			head.toggleAttribute('data-stuck', head.getBoundingClientRect().top <= top + 0.5 && window.scrollY > 0);
+		};
+		const queue = () => {
+			if (!frame) frame = requestAnimationFrame(update);
+		};
+		addEventListener('scroll', queue, { passive: true });
+		addEventListener('resize', queue);
+		update();
+	}
+</script>
 
 <style>
 	.resume {
@@ -73,6 +222,49 @@ const pdfHref: string | undefined = undefined;
 		}
 	}
 
+	/* Heading row: "My CV" and Download PDF. Sticky inside the frame, so it
+	   stays put for the whole page. Its top padding (--head-pad) scrolls up
+	   under the site header, leaving a 16px band above the title when stuck. */
+	.resume-head {
+		--head-pad: var(--space-14);
+		position: sticky;
+		top: calc(var(--nav-height) + 1px + var(--space-4) - var(--head-pad));
+		z-index: 20;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3) var(--space-6);
+		padding: var(--head-pad) var(--space-6) var(--space-4);
+		background: var(--bg);
+		transition: box-shadow var(--transition-default);
+	}
+
+	/* A hairline under the row once it's stuck (set by the script below). */
+	.resume-head[data-stuck] {
+		box-shadow: 0 1px 0 var(--line);
+	}
+
+	.resume-intro {
+		max-width: 44rem;
+		padding: 0 var(--space-6) var(--space-14);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+
+	@media (min-width: 48rem) {
+		.resume-head {
+			--head-pad: var(--space-20);
+			padding-inline: var(--space-10);
+		}
+
+		.resume-intro {
+			max-width: calc(44rem + 2 * var(--space-10));
+			padding: 0 var(--space-10) var(--space-20);
+		}
+	}
+
 	/* Display preset 2, like the homepage section headings. */
 	.resume-title {
 		font-size: var(--text-4xl);
@@ -93,41 +285,337 @@ const pdfHref: string | undefined = undefined;
 		}
 	}
 
-	.resume-note {
-		max-width: 36rem;
-		margin-top: var(--space-6);
+	/* Stacked on small screens: name and Summary, then contact and Skills. */
+	.resume-columns {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-12);
+		border-top: var(--border);
+	}
+
+	/* About 65% / 35%, top-aligned, with the side column ruled off. */
+	@media (min-width: 48rem) {
+		.resume-columns {
+			grid-template-columns: minmax(0, 13fr) minmax(0, 7fr);
+			align-items: start;
+			gap: var(--space-10);
+		}
+
+		.resume-side {
+			padding-left: var(--space-10);
+			border-left: var(--border);
+		}
+	}
+
+	/* Smaller than the page heading: display preset 1 at text-3xl/4xl. */
+	.cv-name {
+		font-size: var(--text-3xl);
+		font-weight: 500;
+		line-height: var(--leading-display-1);
+		letter-spacing: var(--tracking-display-1);
+	}
+
+	@media (min-width: 48rem) {
+		.cv-name {
+			font-size: var(--text-4xl);
+		}
+	}
+
+	/* Close under the name. */
+	.cv-tagline {
+		margin-top: var(--space-1);
 		font-size: var(--text-lg);
+		line-height: var(--text-lg-leading);
+		color: var(--ink);
+	}
+
+	.cv-section {
+		margin-top: var(--space-10);
+	}
+
+	/* Small headings: label style in the accent text color. */
+	.cv-heading {
+		color: var(--accent-ink);
+	}
+
+	.cv-text {
+		max-width: 44rem;
+		margin-top: var(--space-4);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+
+	.cv-contact {
+		display: grid;
+		gap: var(--space-3);
+		font-style: normal;
+	}
+
+	/* Beside the name on wide screens, starting level with it. */
+	@media (min-width: 48rem) {
+		.cv-contact {
+			padding-top: var(--space-1);
+		}
+	}
+
+	.cv-contact-item {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-width: 0;
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-leading);
+		color: var(--ink);
+	}
+
+	.cv-contact-item {
+		align-items: flex-start;
+	}
+
+	/* Level with the first line of text. */
+	.cv-icon {
+		flex: none;
+		margin-top: 2px;
+		color: var(--muted);
+	}
+
+	/* Long addresses may break anywhere rather than overflow a narrow column. */
+	.cv-link {
+		min-width: 0;
+		overflow-wrap: anywhere;
+		text-decoration-color: var(--line-strong);
+		text-underline-offset: 0.25em;
+		transition:
+			color var(--transition-default),
+			text-decoration-color var(--transition-default);
+	}
+
+	@media (hover: hover) {
+		.cv-link:hover {
+			color: var(--accent-ink);
+			text-decoration-color: currentColor;
+		}
+	}
+
+	/* A category: small muted label, then its chips. */
+	.cv-group {
+		margin-top: var(--space-4);
+	}
+
+	.cv-group + .cv-group {
+		margin-top: var(--space-6);
+	}
+
+	.cv-group-label {
+		font-family: var(--font-mono);
+		font-weight: var(--label-weight);
+		font-stretch: normal;
+		color: var(--muted);
+	}
+
+	/* Outlined chips that wrap within the column. */
+	.cv-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin: var(--space-3) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.cv-chip {
+		padding: var(--space-1) var(--space-2);
+		border: var(--border-strong);
+		border-radius: var(--radius);
+		background: transparent;
+		color: var(--ink);
+		line-height: 1rem;
+		letter-spacing: 0.1em;
+	}
+
+	/* Languages: one compact line each, the name in --ink at weight 500, the
+	   level in --muted. */
+	.cv-languages {
+		display: grid;
+		gap: var(--space-2);
+		margin: var(--space-4) 0 0;
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-leading);
+	}
+
+	.cv-language-name,
+	.cv-language-level {
+		display: inline;
+		margin: 0;
+	}
+
+	.cv-language-name {
+		font-weight: 500;
+		color: var(--ink);
+	}
+
+	.cv-language-level {
+		margin-left: 0.3em;
+		color: var(--muted);
+	}
+
+	/* Education: compact entries in the right column, institution in the
+	   display font, then qualification, dates (label style), and grade. */
+	.cv-education {
+		display: grid;
+		gap: var(--space-6);
+		margin-top: var(--space-4);
+	}
+
+	.cv-edu-name {
+		font-size: var(--text-base);
+		font-weight: 500;
+		line-height: var(--text-base-leading);
+		color: var(--ink-strong);
+		overflow-wrap: break-word;
+		text-wrap: pretty;
+	}
+
+	.cv-edu-qualification {
+		margin-top: var(--space-1);
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-leading);
+		color: var(--ink);
+	}
+
+	.cv-edu-dates {
+		margin-top: var(--space-2);
+		color: var(--muted);
+	}
+
+	.cv-edu-grade {
+		margin-top: var(--space-1);
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-leading);
+		color: var(--muted);
+	}
+
+	/* Experience: one block per role, in data order, ruled apart. */
+	.cv-role {
+		max-width: 44rem;
+		margin-top: var(--space-6);
+	}
+
+	.cv-role + .cv-role {
+		margin-top: var(--space-8);
+		padding-top: var(--space-8);
+		border-top: var(--border);
+	}
+
+	.cv-role-title {
+		font-size: var(--text-xl);
+		font-weight: 500;
+		line-height: var(--text-xl-leading);
+		letter-spacing: -0.01em;
+	}
+
+	.cv-role-divider {
+		color: var(--faint);
+	}
+
+	.cv-role-dates {
+		margin-top: var(--space-2);
+		color: var(--muted);
+	}
+
+	.cv-points {
+		display: grid;
+		gap: var(--space-3);
+		margin: var(--space-4) 0 0;
+		padding-left: 1.25rem;
+		font-size: var(--text-base);
 		line-height: var(--leading-relaxed);
 		color: var(--muted);
 	}
 
-	.resume-content .resume-note {
-		margin-top: 0;
+	.cv-points li {
+		padding-left: var(--space-1);
+		text-wrap: pretty;
 	}
 
-	.resume-tag {
-		display: inline-block;
-		margin-right: var(--space-2);
-		padding: 0 var(--space-2);
-		border: var(--border);
-		background: var(--bg-sunken);
-		font-size: var(--label-size);
-		vertical-align: middle;
+	.cv-points li::marker {
+		color: var(--line-strong);
 	}
 
-	.resume-actions {
-		margin-top: var(--space-8);
-	}
+	/* Print and the downloadable PDF (scripts/build-cv-pdf.mjs prints this
+	   page): light theme (tokens.css keeps dark on screen only), white paper,
+	   no site chrome, the two columns kept, and no entry split across pages. */
+	@media print {
+		@page {
+			size: A4;
+			margin: 14mm 13mm;
+		}
 
-	.resume-content {
-		border-top: var(--border);
-	}
+		:global(html),
+		:global(body) {
+			background: #fff;
+		}
 
-	.resume-pdf {
-		display: block;
-		width: 100%;
-		height: 80svh;
-		border: var(--border);
-		background: var(--bg-raised);
+		:global(body.textured::before),
+		:global(body.textured::after),
+		:global(.site-header),
+		:global(.skip-link),
+		.resume-head,
+		.resume-intro {
+			display: none;
+		}
+
+		.resume,
+		.resume-frame,
+		.resume-columns {
+			border: 0;
+		}
+
+		.resume-frame {
+			max-width: none;
+		}
+
+		.resume-body {
+			padding: 0;
+		}
+
+		.resume-columns {
+			grid-template-columns: minmax(0, 13fr) minmax(0, 7fr);
+			align-items: start;
+			gap: var(--space-8);
+		}
+
+		.resume-side {
+			padding-left: var(--space-8);
+			border-left: var(--border);
+		}
+
+		.cv-name {
+			font-size: var(--text-4xl);
+		}
+
+		.cv-section {
+			margin-top: var(--space-8);
+		}
+
+		.cv-heading,
+		.cv-role-title,
+		.cv-role-dates,
+		.cv-group-label,
+		.cv-edu-name,
+		.cv-edu-qualification {
+			break-after: avoid;
+		}
+
+		.cv-role,
+		.cv-points li,
+		.cv-languages,
+		.cv-group,
+		.cv-contact-item,
+		.cv-language,
+		.cv-edu {
+			break-inside: avoid;
+		}
 	}
 </style>

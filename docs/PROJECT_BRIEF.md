@@ -19,7 +19,7 @@ Portfolio 2.0 is a fresh Astro rebuild of the user's previous portfolio, which w
 - Add a separate **Live Projects** section for personal and client work.
 - Closely reproduce ArtCraft's typography, colors, spacing, borders, layout language, and motion, replacing its product content and brand assets with the user's own. See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
 - Use only the user's own content and assets.
-- Host on Netlify. The project is connected to Netlify and deploys from GitHub at `portfolio-website-2-0.netlify.app`. The Netlify dashboard shows its status as "Online, privately"; exactly who can access it has not been verified. Build settings have not been verified; see [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md).
+- Host on Netlify. The project is connected to Netlify and deploys from GitHub to `https://samuel-kelechi.netlify.app`, which is publicly reachable. The deploy of commit `8092dac` is published (confirmed 2026-12-14). Build settings have not been verified; see [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md).
 
 ## Out of scope
 

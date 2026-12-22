@@ -1,0 +1,417 @@
+---
+// Homepage section navigator: a fixed rail along the right edge, on wide screens
+// only. Sections already passed stack small at the top, the current one is shown
+// large below them, and the ones still to come stack at the bottom; labels glide
+// between these places as the page scrolls. A ruler along the edge shows how far
+// down the page the visitor is.
+//
+// Where there's only room beside the content for the ruler (88rem to 112rem),
+// the rail is compact: the ruler, with the current section's name running down
+// it. Pointing at it or tabbing into it opens the full rail over the page edge.
+//
+// The links use the header's section-link handling (data-section-link in
+// Header.astro): smooth scrolling, the URL hash, and focus. Without JavaScript
+// they're plain #id links.
+
+/**
+ * Every section and subsection, in page order. `id` is the element the link
+ * scrolls to; an entry is current once that element's top passes the reading
+ * line. Subsections (level 2) are slightly smaller and set in from the edge.
+ */
+const sections = [
+	{ id: 'home', label: 'Home', level: 1 },
+	{ id: 'work', label: 'My Works', level: 1 },
+	{ id: 'lineup', label: 'The lineup', level: 2 },
+	{ id: 'about', label: 'Get to know me', level: 1 },
+	{ id: 'background-details', label: 'Background', level: 2 },
+	{ id: 'approach', label: 'Approach', level: 2 },
+	{ id: 'principles', label: 'Principles', level: 2 },
+	{ id: 'away-from-career', label: 'Away from career', level: 2 },
+	{ id: 'tools', label: 'The things I tinker with', level: 1 },
+	{ id: 'my-tools', label: 'My tools', level: 2 },
+];
+
+// Ruler: a tick every 2.5% of the page, a longer one with a number every 10%.
+const ticks = Array.from({ length: 41 }, (_, i) => i * 2.5);
+---
+
+<nav class="rail" aria-label="Page sections" style={`--count: ${sections.length}`} data-section-rail>
+	<div class="rail-panel"></div>
+	<ol class="rail-list" role="list">
+		{
+			sections.map((section, index) => (
+				<li
+					class:list={['rail-item', { 'rail-item-sub': section.level === 2 }]}
+					style={`--i: ${index}`}
+					data-state={index === 0 ? 'current' : 'next'}
+					data-rail-item
+				>
+					<a
+						class="display rail-link"
+						href={`/#${section.id}`}
+						aria-current={index === 0 ? 'location' : undefined}
+						data-section-link
+					>
+						{section.label}
+					</a>
+				</li>
+			))
+		}
+	</ol>
+
+	<div class="rail-ruler" aria-hidden="true">
+		{
+			ticks.map((tick) => (
+				<span class:list={['rail-tick', { 'rail-tick-major': tick % 10 === 0 }]} style={`--at: ${tick / 100}`}>
+					{tick % 10 === 0 && <span class="rail-number">{tick}</span>}
+				</span>
+			))
+		}
+		<span class="display rail-current" data-rail-current>{sections[0].label}</span>
+		<div class="rail-progress">
+			<span class="label rail-progress-value" data-rail-progress>000%</span>
+		</div>
+	</div>
+</nav>
+
+<script>
+	const rail = document.querySelector<HTMLElement>('[data-section-rail]');
+
+	if (rail) {
+		const items = [...rail.querySelectorAll<HTMLElement>('[data-rail-item]')];
+		const links = items.map((item) => item.querySelector<HTMLAnchorElement>('a')!);
+		const currentName = rail.querySelector<HTMLElement>('[data-rail-current]')!;
+		const progressValue = rail.querySelector<HTMLElement>('[data-rail-progress]')!;
+
+		const targets = links.map((link) => document.getElementById(new URL(link.href).hash.slice(1)));
+
+		let current = -1;
+		const setCurrent = (index: number) => {
+			if (index === current) return;
+			current = index;
+			rail.style.setProperty('--current', String(index));
+			currentName.textContent = links[index].textContent?.trim() ?? '';
+			items.forEach((item, i) => {
+				item.dataset.state = i < index ? 'past' : i === index ? 'current' : 'next';
+			});
+			links.forEach((link, i) => {
+				if (i === index) link.setAttribute('aria-current', 'location');
+				else link.removeAttribute('aria-current');
+			});
+		};
+
+		// The scroll position at which each entry becomes current: when its top
+		// reaches the reading line, a quarter of the way down the window below the
+		// header. The last sections may be too close to the end of the page to
+		// get there; those are spread evenly over the last stretch of scrolling,
+		// so each still gets a turn, in order. Measured when the layout changes,
+		// not while scrolling, so scrolling only compares numbers, and the entry
+		// changes only when a boundary is crossed, so it never flickers.
+		const header = Number.parseFloat(getComputedStyle(rail).getPropertyValue('--nav-height')) * 16 || 48;
+		let triggers: number[] = [];
+		const measure = () => {
+			const view = window.innerHeight;
+			const line = header + (view - header) * 0.25;
+			const end = document.documentElement.scrollHeight - view;
+			triggers = targets.map((target) => (target ? target.getBoundingClientRect().top + window.scrollY - line : Infinity));
+			const first = triggers.findIndex((trigger) => trigger > end - 1);
+			if (first > 0) {
+				const from = Math.max(triggers[first - 1], 0);
+				const count = triggers.length - first;
+				for (let i = first; i < triggers.length; i++) {
+					triggers[i] = from + ((end - 1 - from) * (i - first + 1)) / count;
+				}
+			}
+		};
+
+		// After a click, the chosen entry stays current until the visitor scrolls
+		// themselves: the last sections can share the page's end position.
+		let chosen = -1;
+		links.forEach((link, index) => link.addEventListener('click', () => (chosen = index)));
+		const release = () => (chosen = -1);
+		for (const type of ['wheel', 'touchstart', 'pointerdown']) {
+			window.addEventListener(type, (event) => {
+				if (!rail.contains(event.target as Node)) release();
+			}, { passive: true });
+		}
+		window.addEventListener('keydown', (event) => {
+			if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) release();
+		});
+
+		const updateCurrent = () => {
+			if (chosen >= 0) return setCurrent(chosen);
+			let index = 0;
+			triggers.forEach((trigger, i) => {
+				if (trigger <= window.scrollY) index = i;
+			});
+			setCurrent(index);
+		};
+
+		// Scroll progress: one custom property and one number, at most once a frame.
+		let frame = 0;
+		const update = () => {
+			frame = 0;
+			updateCurrent();
+			const range = document.documentElement.scrollHeight - window.innerHeight;
+			const progress = range > 0 ? Math.min(Math.max(window.scrollY / range, 0), 1) : 0;
+			rail.style.setProperty('--progress', progress.toFixed(4));
+			progressValue.textContent = `${String(Math.round(progress * 100)).padStart(3, '0')}%`;
+		};
+		const requestUpdate = () => {
+			if (!frame) frame = requestAnimationFrame(update);
+		};
+		window.addEventListener('scroll', requestUpdate, { passive: true });
+		const remeasure = () => {
+			measure();
+			requestUpdate();
+		};
+		// Images, fonts, and expanding cards change the page's height.
+		new ResizeObserver(remeasure).observe(document.body);
+		window.addEventListener('load', remeasure);
+		measure();
+		update();
+	}
+</script>
+
+<style>
+	/* Only where the right margin beside the 1280px content column can hold it.
+	   Below 88rem there's no margin, and the header's menus are the way around
+	   the page. */
+	.rail {
+		display: none;
+	}
+
+	@media (min-width: 88rem) and (min-height: 28rem) {
+		.rail {
+			--rail-top: calc(var(--nav-height) + var(--space-8));
+			--rail-bottom: var(--space-8);
+			--rail-height: calc(100dvh - var(--rail-top) - var(--rail-bottom));
+			--ruler-width: var(--space-12);
+			/* One step per inactive label: 28px, or less in short windows, so the
+			   whole list and a two-line current label always fit. */
+			--step: min(calc(var(--space) * 7), calc((var(--rail-height) - 4.5rem) / var(--count)));
+			--current: 0;
+			--progress: 0;
+			display: block;
+			position: fixed;
+			inset-block: 0;
+			right: 0;
+			/* Above the sticky section bars (30), below the header (50). */
+			z-index: 40;
+			width: 15rem;
+			pointer-events: none;
+		}
+	}
+
+	/* Solid backing for the open compact rail; unused on wide screens. */
+	.rail-panel {
+		display: none;
+	}
+
+	/* The ruler's current-section name, for the compact rail only. */
+	.rail-current {
+		display: none;
+	}
+
+	/* Compact rail, from 88rem: only the ruler shows, `48px` wide, with the
+	   current section's name running down it instead of the numbers. Hovering it
+	   or focusing a link opens the full rail over the page edge. */
+	@media (min-width: 88rem) and (max-width: 111.99rem) and (min-height: 28rem) {
+		.rail-ruler {
+			pointer-events: auto;
+		}
+
+		.rail-number {
+			opacity: 0;
+		}
+
+		.rail-current {
+			display: block;
+			position: absolute;
+			top: 0;
+			left: var(--space-2);
+			max-height: 50%;
+			overflow: hidden;
+			writing-mode: vertical-rl;
+			font-size: var(--text-sm);
+			line-height: var(--text-sm-leading);
+			letter-spacing: -0.01em;
+			white-space: nowrap;
+			color: var(--ink-strong);
+		}
+
+		.rail-panel {
+			display: block;
+			position: absolute;
+			inset: 0;
+			border-left: var(--border);
+			background: var(--bg-raised);
+		}
+
+		.rail-panel,
+		.rail-list {
+			opacity: 0;
+			transition: opacity var(--duration-200) var(--ease-out);
+		}
+
+		.rail-list .rail-link {
+			pointer-events: none;
+		}
+
+		.rail:is(:hover, :focus-within) :is(.rail-panel, .rail-list, .rail-number) {
+			opacity: 1;
+		}
+
+		.rail:is(:hover, :focus-within) .rail-panel,
+		.rail:is(:hover, :focus-within) .rail-list .rail-link {
+			pointer-events: auto;
+		}
+
+		.rail:is(:hover, :focus-within) .rail-current {
+			opacity: 0;
+		}
+
+		.rail-number,
+		.rail-current {
+			transition: opacity var(--duration-200) var(--ease-out);
+		}
+	}
+
+	.rail-list {
+		position: absolute;
+		inset: 0 var(--ruler-width) 0 0;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	/* Every label sits at the top of the rail and is moved into place:
+	   - passed sections stack from the top, one step each;
+	   - the current one comes next, after a slightly larger gap;
+	   - sections still to come stack upward from the bottom. */
+	.rail-item {
+		position: absolute;
+		top: var(--rail-top);
+		right: var(--space-3);
+		left: 0;
+		display: flex;
+		justify-content: flex-end;
+		text-align: right;
+		transition: transform var(--duration-500) var(--ease-snap);
+	}
+
+	.rail-item[data-state='past'] {
+		transform: translateY(calc(var(--i) * var(--step)));
+	}
+
+	.rail-item[data-state='current'] {
+		transform: translateY(calc(var(--current) * var(--step) + var(--space-3)));
+	}
+
+	.rail-item[data-state='next'] {
+		transform: translateY(calc(var(--rail-height) - (var(--count) - var(--i)) * var(--step)));
+	}
+
+	.rail-link {
+		display: block;
+		max-width: 100%;
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-leading);
+		letter-spacing: -0.01em;
+		color: var(--muted);
+		text-decoration: none;
+		text-wrap: balance;
+		white-space: nowrap;
+		pointer-events: auto;
+		transition:
+			font-size var(--duration-500) var(--ease-snap),
+			line-height var(--duration-500) var(--ease-snap),
+			color var(--duration-300) var(--ease-out);
+	}
+
+	.rail-item[data-state='current'] .rail-link {
+		font-size: var(--text-2xl);
+		line-height: var(--leading-display-1);
+		letter-spacing: var(--tracking-display-1);
+		color: var(--ink-strong);
+		white-space: normal;
+	}
+
+	/* Subsections: a size smaller and set in from the edge. */
+	.rail-item-sub {
+		right: var(--space-6);
+	}
+
+	.rail-item-sub .rail-link {
+		font-size: var(--text-xs);
+		line-height: var(--text-xs-leading);
+	}
+
+	.rail-item-sub[data-state='current'] .rail-link {
+		font-size: var(--text-xl);
+	}
+
+	@media (hover: hover) {
+		.rail-link:hover {
+			color: var(--ink);
+		}
+	}
+
+	/* Ruler along the right edge, over the same height as the labels. */
+	.rail-ruler {
+		position: absolute;
+		top: var(--rail-top);
+		right: 0;
+		width: var(--ruler-width);
+		height: var(--rail-height);
+		border-right: var(--border);
+	}
+
+	.rail-tick {
+		position: absolute;
+		top: calc(var(--at) * 100%);
+		right: 0;
+		width: var(--space-2);
+		height: var(--border-width);
+		background: var(--line);
+	}
+
+	.rail-tick-major {
+		width: var(--space-4);
+		background: var(--line-strong);
+	}
+
+	.rail-number {
+		position: absolute;
+		right: calc(100% + var(--space-2));
+		top: 50%;
+		transform: translateY(-50%);
+		font-family: var(--font-mono);
+		font-size: 0.5625rem;
+		line-height: 1;
+		letter-spacing: 0.05em;
+		color: var(--faint);
+	}
+
+	/* Progress marker: as tall as the ruler and moved down by the progress, so its
+	   top edge (the accent line) is at the visitor's place on the page. */
+	.rail-progress {
+		position: absolute;
+		inset: 0;
+		border-top: var(--border-width) solid var(--accent);
+		transform: translateY(calc(var(--progress) * 100%));
+		will-change: transform;
+	}
+
+	.rail-progress-value {
+		position: absolute;
+		right: var(--space-2);
+		top: var(--space-1);
+		padding-inline: var(--space-1);
+		background: var(--bg);
+		color: var(--accent-ink);
+		font-size: 0.5625rem;
+		line-height: 1rem;
+		letter-spacing: 0.1em;
+	}
+</style>

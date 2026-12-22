@@ -4,8 +4,8 @@
 
 <section class="intro" id="work" aria-labelledby="work-title">
 	<div class="intro-frame">
-		<div class="intro-body">
-			<h2 class="intro-title" id="work-title">My Works</h2>
+		<div class="intro-body heading-panel">
+			<h2 class="intro-title" id="work-title">My <span class="intro-accent">Works</span></h2>
 			<p class="intro-text">
 				A lineup of products I’ve designed with teams, alongside case studies still in development.
 			</p>
@@ -66,5 +66,10 @@
 		line-height: var(--leading-relaxed);
 		color: var(--muted);
 		text-wrap: pretty;
+	}
+
+	/* Same accent as the hero's "Designing" and "Building". */
+	.intro-accent {
+		color: var(--accent);
 	}
 </style>

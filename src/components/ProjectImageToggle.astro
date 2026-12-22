@@ -1,0 +1,94 @@
+---
+// Old / New switch for a comparison image. The frame and the larger viewer each
+// render one for the same image; both, and the pictures in
+// ProjectImageVersions.astro, are matched by the image's index, so they always
+// show the same version.
+//
+// Buttons rather than radios: the arrow keys change images in the viewer.
+import { comparisonVersions } from '../data/projects';
+
+interface Props {
+	/** The image's index in the project's list, from 0. */
+	index: number;
+}
+
+const { index } = Astro.props;
+---
+
+<div class="version-toggle" role="group" aria-label="Product version" data-version-toggle={index}>
+	{
+		comparisonVersions.map(({ key, label }) => (
+			<button type="button" class="label version-option" aria-pressed={key === 'new' ? 'true' : 'false'} data-version-option={key}>
+				{label}
+			</button>
+		))
+	}
+</div>
+
+<script>
+	for (const toggle of document.querySelectorAll<HTMLElement>('[data-version-toggle]')) {
+		const index = toggle.dataset.versionToggle;
+		toggle.addEventListener('click', (event) => {
+			const version = (event.target as Element).closest<HTMLElement>('[data-version-option]')?.dataset.versionOption;
+			if (!version) return;
+			for (const pictures of document.querySelectorAll<HTMLElement>(`[data-versions="${index}"]`)) {
+				pictures.dataset.version = version;
+			}
+			for (const option of document.querySelectorAll<HTMLElement>(`[data-version-toggle="${index}"] [data-version-option]`)) {
+				option.setAttribute('aria-pressed', String(option.dataset.versionOption === version));
+			}
+		});
+	}
+</script>
+
+<style>
+	.version-toggle {
+		display: inline-flex;
+		flex: none;
+		border: var(--border-strong);
+		border-radius: var(--radius);
+		background: var(--bg);
+	}
+
+	.version-option {
+		position: relative;
+		min-width: var(--space-14);
+		height: calc(var(--space) * 7.5);
+		margin: 0;
+		padding: 0 var(--space-3);
+		border: 0;
+		background: transparent;
+		color: var(--muted);
+		line-height: 1rem;
+		cursor: pointer;
+		touch-action: manipulation;
+		transition:
+			background-color var(--duration-invert) linear,
+			color var(--duration-invert) linear;
+	}
+
+	/* Taps count slightly above and below the button too: 44px in all. */
+	.version-option::after {
+		content: '';
+		position: absolute;
+		inset: calc(var(--space) * -1.75) 0;
+	}
+
+	@media (hover: hover) {
+		.version-option:hover {
+			background: var(--line);
+			color: var(--ink);
+		}
+	}
+
+	.version-option[aria-pressed='true'] {
+		background: var(--invert-bg);
+		color: var(--invert-fg);
+		font-weight: 700;
+	}
+
+	/* Keeps the focus outline above the other option. */
+	.version-option:focus-visible {
+		z-index: 1;
+	}
+</style>

@@ -1,8 +1,9 @@
 ---
 // Homepage project lineup. Cards come from src/data/projects.ts, which holds
 // TEMPORARY placeholder entries until real project content is supplied.
+import ProjectLogo from './ProjectLogo.astro';
 import SectionBar from './SectionBar.astro';
-import { projects, projectHref, projectTypeLabels, type ProjectType } from '../data/projects';
+import { projects, projectAccentStyle, projectHref, projectTypeLabels, type ProjectType } from '../data/projects';
 
 const groups: { id: string; type: ProjectType; title: string }[] = [
 	{ id: 'case-studies', type: 'case-study', title: 'Case studies' },
@@ -10,7 +11,7 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 ];
 ---
 
-<section class="lineup" aria-labelledby="lineup-title">
+<section class="lineup" id="lineup" aria-labelledby="lineup-title">
 	<div class="lineup-frame">
 		<SectionBar as="h2" id="lineup-title" number="01" title="The lineup" hint="Pick a project to explore" />
 
@@ -25,19 +26,31 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 							.filter((project) => project.type === group.type)
 							.map((project) => (
 								<li class="cell">
-									<article class="card" aria-labelledby={`${project.slug}-title`}>
+									<article class="card" aria-labelledby={`${project.slug}-title`} style={projectAccentStyle(project)}>
 										<span class="card-bar" aria-hidden="true" />
 										<div class="card-head">
 											<span class="label card-number">{project.number}</span>
 											<p class="label card-type">{projectTypeLabels[project.type]}</p>
 										</div>
 										<div class="card-image" aria-hidden="true">
-											<div class="card-art" />
-											<span class="label card-image-label">Image placeholder</span>
+											{project.cardImage ? (
+												<img class="card-photo" src={project.cardImage} alt="" loading="lazy" decoding="async" />
+											) : (
+												<>
+													<div class="card-art" />
+													<span class="label card-image-label">Image placeholder</span>
+												</>
+											)}
 										</div>
 										<div class="card-body">
 											<div class="card-logo" aria-hidden="true">
-												<span class="label">Logo</span>
+												{!project.logo ? (
+													<span class="label">Logo</span>
+												) : project.accent ? (
+													<span class="card-logo-art" style={`--logo: url('${project.logo.src}')`} />
+												) : (
+													<ProjectLogo project={project} />
+												)}
 											</div>
 											<h4 class="card-title" id={`${project.slug}-title`}>
 												{project.name}
@@ -69,6 +82,7 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 	.lineup {
 		position: relative;
 		border-top: var(--border);
+		scroll-margin-top: var(--nav-height);
 	}
 
 	/* Content column with fine side borders, as wide as the page container. */
@@ -130,7 +144,7 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 		inset: 0 0 auto;
 		z-index: 1;
 		height: 2px;
-		background: var(--accent);
+		background: var(--project-fill, var(--accent));
 		transform: scaleX(0);
 		transform-origin: left;
 		transition: transform var(--duration-300) var(--ease-out);
@@ -147,8 +161,8 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 
 	.card-number {
 		padding: var(--space-1) var(--space-2);
-		background: var(--invert-bg);
-		color: var(--invert-fg);
+		background: var(--project-fill, var(--invert-bg));
+		color: var(--project-on-fill, var(--invert-fg));
 		font-weight: 700;
 	}
 
@@ -159,7 +173,7 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 		white-space: nowrap;
 	}
 
-	/* Landscape image placeholder: CSS hatching with a label. */
+	/* Landscape image, or a placeholder: CSS hatching with a label. */
 	.card-image {
 		position: relative;
 		display: grid;
@@ -176,6 +190,17 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 		background:
 			radial-gradient(circle at 70% 35%, var(--bg-raised) 0 18%, transparent 18.5%),
 			repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 14px);
+		transition: transform var(--duration-500) var(--ease-out);
+	}
+
+	/* Fills the area from the top of the image; what doesn't fit is cut off below. */
+	.card-photo {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: top;
 		transition: transform var(--duration-500) var(--ease-out);
 	}
 
@@ -200,7 +225,7 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 		}
 	}
 
-	/* Rounded-square logo placeholder overlapping the image. */
+	/* Rounded-square tile overlapping the image, with the logo or its placeholder. */
 	.card-logo {
 		position: relative;
 		display: grid;
@@ -210,10 +235,24 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 		margin-top: calc(var(--space) * -9);
 		border: var(--border-strong);
 		border-radius: var(--space-4);
-		background: var(--bg-raised);
+		background: var(--project-fill, var(--bg-raised));
 		box-shadow: 0 6px 14px color-mix(in oklab, var(--ink-strong) 18%, transparent);
 		color: var(--muted);
 		transition: transform var(--duration-300) var(--ease-out);
+	}
+
+	/* On a project's own color, the logo's shape is drawn in its darker shade. The
+	   image file is only a mask, so it needs a transparent background. */
+	.card-logo-art {
+		width: var(--space-12);
+		height: var(--space-12);
+		background: var(--project-on-fill);
+		-webkit-mask: var(--logo) center / contain no-repeat;
+		mask: var(--logo) center / contain no-repeat;
+	}
+
+	.card-logo :global(.project-logo) {
+		max-width: var(--space-12);
 	}
 
 	.card-title {
@@ -243,7 +282,7 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 		padding: 1px calc(var(--space) * 1.5);
 		border: var(--border);
 		background: var(--bg-sunken);
-		color: var(--muted);
+		color: var(--project-text, var(--muted));
 		font-family: var(--font-mono);
 		font-size: 0.625rem;
 		font-weight: 500;
@@ -276,7 +315,7 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 			transform: scaleX(1);
 		}
 
-		.card:hover .card-art {
+		.card:hover :is(.card-art, .card-photo) {
 			transform: scale(1.03);
 		}
 
