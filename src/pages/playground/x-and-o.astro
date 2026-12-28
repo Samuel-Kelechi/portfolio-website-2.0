@@ -1,0 +1,19 @@
+---
+// X & O, the Playground's fourth game. See src/components/games/XandO.astro.
+import GamePage from '../../components/GamePage.astro';
+import XandO from '../../components/games/XandO.astro';
+---
+
+<GamePage slug="x-and-o">
+	<Fragment slot="intro">
+		<p>Tic-Tac-Toe against a computer that never misses a chance to win or block. Here’s how to play:</p>
+		<ol class="rules">
+			<li>Choose to play as X or O. A coin toss decides who starts.</li>
+			<li>Take turns placing your symbol in an empty square.</li>
+			<li>Get three in a row, across, down or diagonally, to win.</li>
+			<li>A win earns 100 points. A loss or a tie earns none.</li>
+			<li>Points add up across matches until you close the tab. Your best total is saved.</li>
+		</ol>
+	</Fragment>
+	<XandO />
+</GamePage>

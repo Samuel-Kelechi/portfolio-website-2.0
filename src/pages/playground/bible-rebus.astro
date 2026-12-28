@@ -1,0 +1,15 @@
+---
+// Bible Rebus, the Playground's sixth game. See src/components/games/BibleRebus.astro.
+import GamePage from '../../components/GamePage.astro';
+import BibleRebus from '../../components/games/BibleRebus.astro';
+---
+
+<GamePage slug="bible-rebus">
+	<Fragment slot="intro">
+		<p>
+			Each puzzle hides something from the Bible in pictures, words, letters and symbols: a book, a person, a place, an
+			event or another familiar subject. Read the clue, work out what it spells or sounds like, and type your answer.
+		</p>
+	</Fragment>
+	<BibleRebus />
+</GamePage>

@@ -1,0 +1,129 @@
+---
+// Shared page for a Playground game: the site header, a framed column with a
+// back link, the game's number and title, its instructions (the "intro"
+// slot), then the game itself (default slot), and the footer.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from './Header.astro';
+import Footer from './Footer.astro';
+import GameTitle from './GameTitle.astro';
+import { gameNumber, games } from '../data/games';
+
+interface Props {
+	slug: string;
+}
+
+const game = games.find((g) => g.slug === Astro.props.slug);
+if (!game) throw new Error(`No Playground game with slug "${Astro.props.slug}" in src/data/games.ts`);
+---
+
+<BaseLayout title={`${game.title} · The Playground`} description={game.summary} textured>
+	<Header />
+	<main id="main" class="game-page">
+		<div class="game-frame">
+			<header class="game-head">
+				<a class="label game-back" href="/playground/">
+					<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false">
+						<path d="M7.5 2.5 4 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+					</svg>
+					The Playground
+				</a>
+				<p class="label game-number">Game {gameNumber(game)}</p>
+				<h1 class="game-title"><GameTitle game={game} /></h1>
+				<div class="game-intro">
+					<slot name="intro" />
+				</div>
+			</header>
+			<slot />
+		</div>
+	</main>
+	<Footer />
+</BaseLayout>
+
+<style>
+	.game-page {
+		border-top: var(--border);
+	}
+
+	/* The same framed 1280px column as the other pages. */
+	.game-frame {
+		max-width: var(--content-max);
+		margin-inline: auto;
+		border-inline: var(--border);
+		background: var(--bg);
+	}
+
+	.game-head {
+		padding: var(--space-10) var(--space-6) var(--space-8);
+		border-bottom: var(--border);
+	}
+
+	@media (min-width: 48rem) {
+		.game-head {
+			padding: var(--space-14) var(--space-10) var(--space-10);
+		}
+	}
+
+	.game-back {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-height: 44px;
+		color: var(--muted);
+		text-decoration: none;
+		transition: color var(--transition-default);
+	}
+
+	@media (hover: hover) {
+		.game-back:hover {
+			color: var(--ink);
+		}
+	}
+
+	.game-number {
+		margin-top: var(--space-6);
+		color: var(--accent-ink);
+	}
+
+	/* Display preset 2, like the other page headings. */
+	.game-title {
+		margin-top: var(--space-3);
+		font-size: var(--text-4xl);
+		font-weight: 500;
+		line-height: var(--leading-display-2);
+		letter-spacing: var(--tracking-display-2);
+	}
+
+	@media (min-width: 40rem) {
+		.game-title {
+			font-size: var(--text-5xl);
+		}
+	}
+
+	@media (min-width: 48rem) {
+		.game-title {
+			font-size: var(--text-6xl);
+		}
+	}
+
+	.game-intro {
+		max-width: 44rem;
+		margin-top: var(--space-4);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+
+	/* Numbered rules (<ol class="rules">) under the intro line, as on Word Craft and Cluez. */
+	.game-intro :global(.rules) {
+		display: grid;
+		gap: var(--space-2);
+		margin: var(--space-3) 0 0;
+		padding-left: 1.5em;
+	}
+
+	.game-intro :global(.rules li::marker) {
+		font-family: var(--font-mono);
+		font-size: var(--text-sm);
+		color: var(--ink);
+	}
+</style>

@@ -1,0 +1,18 @@
+---
+// Easy Teasy, the Playground's first game (first called The Nine, so the URL
+// stays /playground/the-nine/). See src/components/games/TheNine.astro.
+import GamePage from '../../components/GamePage.astro';
+import TheNine from '../../components/games/TheNine.astro';
+---
+
+<GamePage slug="the-nine">
+	<Fragment slot="intro">
+		<p>
+			Pick any of the twenty tiles to reveal a brain teaser, then choose an answer and submit. You have 60 seconds
+			for each one, and running out of time counts as a wrong answer. A correct answer earns 10 points and locks that tile until your next wrong answer. Clear all twenty and the board
+			resets with new questions while your streak carries on. A wrong answer costs one of your four lives and reshuffles
+			every tile, but your streak carries on until you run out of lives. Twenty minutes after you lose your first life, all four come back. If you run out of lives, your streak resets and the tiles stay locked until all four are back.
+		</p>
+	</Fragment>
+	<TheNine />
+</GamePage>

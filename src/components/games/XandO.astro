@@ -1,0 +1,724 @@
+---
+// X & O: Tic-Tac-Toe against the computer, played on the page (no dialog,
+// so the board can be as large as possible). Stats (session points and
+// personal best), a side panel that switches between setup, the match and the
+// result, and the board. Rules and the computer live in
+// src/games/x-and-o/engine.ts, result messages in src/games/x-and-o/messages.ts.
+import Button from '../Button.astro';
+
+const cells = Array.from({ length: 9 }, (_, i) => ({ index: i, row: Math.floor(i / 3) + 1, column: (i % 3) + 1 }));
+---
+
+<section class="xo" aria-label="X & O" data-xo>
+	<dl class="xo-stats">
+		<div class="stat">
+			<dt class="label stat-label">Session points</dt>
+			<dd class="stat-value" data-session>0</dd>
+		</div>
+		<div class="stat">
+			<dt class="label stat-label">Personal best</dt>
+			<dd class="stat-value" data-best>0</dd>
+		</div>
+	</dl>
+
+	<noscript>
+		<p class="xo-noscript">X & O needs JavaScript for the computer to play. Turn it on to play.</p>
+	</noscript>
+
+	<div class="xo-stage" data-phase="setup" data-stage>
+		<div class="xo-panel">
+			<!-- Setup: choose a side. -->
+			<div class="xo-step" data-step="setup">
+				<p class="label xo-kicker">New match</p>
+				<h2 class="xo-heading" tabindex="-1" data-setup-heading>Choose your side</h2>
+				<p class="xo-text">A coin toss decides who starts once you’ve picked.</p>
+				<div class="xo-pick" role="group" aria-label="Play as">
+					<button class="xo-pick-button" type="button" data-pick="X" disabled>
+						<svg class="xo-mark xo-mark--x" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+							<path d="M24 24 76 76M76 24 24 76"></path>
+						</svg>
+						<span class="label">Play as X</span>
+					</button>
+					<button class="xo-pick-button" type="button" data-pick="O" disabled>
+						<svg class="xo-mark xo-mark--o" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+							<circle cx="50" cy="50" r="27"></circle>
+						</svg>
+						<span class="label">Play as O</span>
+					</button>
+				</div>
+			</div>
+
+			<!-- The match: whose turn it is, and who started. -->
+			<div class="xo-step" data-step="playing" hidden>
+				<p class="label xo-kicker" data-starter>You start</p>
+				<p class="xo-heading xo-turn" data-turn-title>Your turn</p>
+				<p class="xo-text xo-thinking" data-thinking hidden>
+					Thinking<span class="xo-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
+				</p>
+				<ul class="xo-sides" role="list">
+					<li class="xo-side" data-side="player">
+						<span class="xo-side-mark" data-side-mark></span>
+						<span class="label">You</span>
+					</li>
+					<li class="xo-side" data-side="computer">
+						<span class="xo-side-mark" data-side-mark></span>
+						<span class="label">Computer</span>
+					</li>
+				</ul>
+			</div>
+
+			<!-- The result. -->
+			<div class="xo-step" data-step="over" hidden>
+				<p class="label xo-kicker xo-outcome" data-outcome>You won</p>
+				<h2 class="xo-heading" data-result-title>Well played! That’s a win.</h2>
+				<p class="xo-text" data-result-text></p>
+				<div class="xo-actions">
+					<Button data-again>Play again</Button>
+				</div>
+			</div>
+		</div>
+
+		<div class="xo-board-wrap">
+			<div class="xo-board" role="group" aria-label="Board" data-board>
+				{
+					cells.map(({ index, row, column }) => (
+						<button
+							class="xo-cell"
+							type="button"
+							data-cell={index}
+							data-row={row}
+							data-column={column}
+							aria-label={`Row ${row}, column ${column}, empty`}
+							aria-disabled="true"
+							tabindex={index === 4 ? 0 : -1}
+						>
+							<svg class="xo-mark xo-mark--x" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+								<path d="M24 24 76 76M76 24 24 76" />
+							</svg>
+							<svg class="xo-mark xo-mark--o" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+								<circle cx="50" cy="50" r="27" />
+							</svg>
+						</button>
+					))
+				}
+			</div>
+		</div>
+	</div>
+
+	<p class="visually-hidden" role="status" data-announce></p>
+</section>
+
+<script>
+	import {
+		THINK_JITTER_MS,
+		THINK_MS,
+		LINES,
+		computerMove,
+		emptyBoard,
+		loadBest,
+		loadSession,
+		other,
+		outcomeFor,
+		recordMatch,
+		winner,
+		type Board,
+		type Mark,
+		type Outcome,
+	} from '../../games/x-and-o/engine';
+	import { outcomeLabels, pickResultMessage } from '../../games/x-and-o/messages';
+	import { randomInt } from '../../games/shared/storage';
+
+	const root = document.querySelector<HTMLElement>('[data-xo]');
+	if (root) init(root);
+
+	function init(root: HTMLElement) {
+		const $ = <T extends Element = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+		const stage = $('[data-stage]');
+		const boardEl = $('[data-board]');
+		const cells = [...root.querySelectorAll<HTMLButtonElement>('[data-cell]')];
+		const picks = [...root.querySelectorAll<HTMLButtonElement>('[data-pick]')];
+		const steps = [...root.querySelectorAll<HTMLElement>('[data-step]')];
+		const announcer = $('[data-announce]');
+		const again = $<HTMLButtonElement>('[data-again]');
+
+		type Phase = 'setup' | 'playing' | 'over';
+		let phase: Phase = 'setup';
+		let player: Mark = 'X';
+		let computer: Mark = 'O';
+		let board: Board = emptyBoard();
+		let turn: 'player' | 'computer' = 'player';
+		let playerStarted = true;
+		let focusIndex = 4;
+		let thinkTimer = 0;
+		let lastPlaced = -1;
+		let session = loadSession();
+		let best = Math.max(loadBest(), session);
+
+		const announce = (message: string) => {
+			// Clear first so the same message is announced again.
+			announcer.textContent = '';
+			window.setTimeout(() => (announcer.textContent = message), 50);
+		};
+
+		const where = (i: number) => `row ${Math.floor(i / 3) + 1}, column ${(i % 3) + 1}`;
+		const lineNames = [
+			'the top row',
+			'the middle row',
+			'the bottom row',
+			'the left column',
+			'the middle column',
+			'the right column',
+			'the diagonal from top left',
+			'the diagonal from top right',
+		];
+		const points = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'point' : 'points'}`;
+
+		function render() {
+			stage.dataset.phase = phase;
+			steps.forEach((step) => (step.hidden = step.dataset.step !== phase));
+			$('[data-session]').textContent = session.toLocaleString('en-GB');
+			$('[data-best]').textContent = best.toLocaleString('en-GB');
+
+			const won = winner(board);
+			const playable = phase === 'playing' && turn === 'player';
+			boardEl.dataset.player = player;
+			boardEl.dataset.turn = phase === 'playing' ? turn : '';
+			cells.forEach((cell, i) => {
+				const mark = board[i];
+				if (mark) cell.dataset.mark = mark;
+				else delete cell.dataset.mark;
+				cell.toggleAttribute('data-win', Boolean(won?.line.includes(i)));
+				cell.toggleAttribute('data-last', i === lastPlaced);
+				cell.setAttribute('aria-disabled', String(!playable || mark !== null));
+				const owner = mark === null ? 'empty' : `${mark}, ${mark === player ? 'yours' : 'computer’s'}`;
+				cell.setAttribute(
+					'aria-label',
+					`Row ${Math.floor(i / 3) + 1}, column ${(i % 3) + 1}, ${owner}${won?.line.includes(i) ? ', winning line' : ''}`,
+				);
+				cell.tabIndex = i === focusIndex ? 0 : -1;
+			});
+
+			if (phase === 'playing') {
+				$('[data-starter]').textContent = playerStarted ? 'You started' : 'The computer started';
+				$('[data-turn-title]').textContent = turn === 'player' ? 'Your turn' : 'Computer’s turn';
+				$('[data-thinking]').hidden = turn !== 'computer';
+				root.querySelectorAll<HTMLElement>('[data-side]').forEach((side) => {
+					const isPlayer = side.dataset.side === 'player';
+					const mark = isPlayer ? player : computer;
+					side.dataset.mark = mark;
+					side.querySelector('[data-side-mark]')!.textContent = mark;
+					side.toggleAttribute('data-active', (turn === 'player') === isPlayer);
+				});
+			}
+		}
+
+		function choose(mark: Mark) {
+			player = mark;
+			computer = other(mark);
+			board = emptyBoard();
+			lastPlaced = -1;
+			playerStarted = randomInt(2) === 0;
+			turn = playerStarted ? 'player' : 'computer';
+			phase = 'playing';
+			focusIndex = 4;
+			render();
+			cells[focusIndex].focus();
+			announce(
+				`You’re ${player}. Coin toss: ${playerStarted ? 'you start. Your turn.' : 'the computer starts.'} Use the arrow keys to move around the board.`,
+			);
+			if (!playerStarted) scheduleComputer();
+		}
+
+		function place(i: number, mark: Mark) {
+			board = board.map((cell, j) => (j === i ? mark : cell));
+			lastPlaced = i;
+		}
+
+		/** Ends the match if it's over. Returns whether it was. */
+		function checkEnd(): boolean {
+			const outcome = outcomeFor(board, player);
+			if (!outcome) return false;
+			finish(outcome);
+			return true;
+		}
+
+		function finish(outcome: Outcome) {
+			phase = 'over';
+			window.clearTimeout(thinkTimer);
+			const result = recordMatch(outcome, session, best);
+			session = result.session;
+			best = result.best;
+			const message = pickResultMessage(outcome);
+			$('[data-outcome]').textContent = outcomeLabels[outcome];
+			$('[data-outcome]').dataset.outcome = outcome;
+			$('[data-result-title]').textContent = message;
+			const earned = outcome === 'win' ? `+100 points. ` : 'No points this time. ';
+			const tally = `Session total: ${points(session)}.`;
+			const pb = result.newBest ? ' New personal best!' : ` Personal best: ${points(best)}.`;
+			$('[data-result-text]').textContent = `${earned}${tally}${pb}`;
+			render();
+			const won = winner(board);
+			const how = won
+				? ` Three ${won.mark}s along ${lineNames[LINES.findIndex((line) => line === won.line)]}.`
+				: ' The board is full.';
+			announce(`${outcomeLabels[outcome]}.${how} ${message} ${earned}${tally}${pb}`);
+			again.focus();
+		}
+
+		function scheduleComputer() {
+			window.clearTimeout(thinkTimer);
+			// A short pause, so the computer's move reads as its own turn.
+			thinkTimer = window.setTimeout(computerTurn, THINK_MS + randomInt(THINK_JITTER_MS));
+		}
+
+		function computerTurn() {
+			if (phase !== 'playing' || turn !== 'computer') return;
+			const i = computerMove(board, computer);
+			place(i, computer);
+			if (checkEnd()) return;
+			turn = 'player';
+			render();
+			announce(`Computer placed ${computer} in ${where(i)}. Your turn.`);
+		}
+
+		function playerMove(i: number) {
+			if (phase !== 'playing') return;
+			if (turn !== 'player') {
+				announce('Wait for the computer to move.');
+				return;
+			}
+			if (board[i] !== null) {
+				announce(`${where(i)[0].toUpperCase()}${where(i).slice(1)} is taken. Choose an empty square.`);
+				return;
+			}
+			place(i, player);
+			if (checkEnd()) return;
+			turn = 'computer';
+			render();
+			announce(`You placed ${player} in ${where(i)}. Computer’s turn.`);
+			scheduleComputer();
+		}
+
+		picks.forEach((button) => {
+			button.disabled = false;
+			button.addEventListener('click', () => choose(button.dataset.pick as Mark));
+		});
+
+		cells.forEach((cell, i) => {
+			cell.addEventListener('click', () => playerMove(i));
+			cell.addEventListener('focus', () => {
+				focusIndex = i;
+				cells.forEach((c, j) => (c.tabIndex = j === i ? 0 : -1));
+			});
+			// Arrow keys move around the board; Home and End go to the first and last square.
+			cell.addEventListener('keydown', (event) => {
+				const row = Math.floor(i / 3);
+				const column = i % 3;
+				const targets: Record<string, number> = {
+					ArrowRight: row * 3 + Math.min(2, column + 1),
+					ArrowLeft: row * 3 + Math.max(0, column - 1),
+					ArrowDown: Math.min(2, row + 1) * 3 + column,
+					ArrowUp: Math.max(0, row - 1) * 3 + column,
+					Home: 0,
+					End: 8,
+				};
+				if (!(event.key in targets)) return;
+				event.preventDefault();
+				cells[targets[event.key]].focus();
+			});
+		});
+
+		again.addEventListener('click', () => {
+			phase = 'setup';
+			board = emptyBoard();
+			lastPlaced = -1;
+			render();
+			$('[data-setup-heading]').focus();
+			announce('New match. Choose to play as X or O.');
+		});
+
+		render();
+	}
+</script>
+
+<style>
+	/* Stats: cells on solid --bg separated by 1px lines, like Easy Teasy and Cluez. */
+	.xo-stats {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1px;
+		margin: 0;
+		background: var(--line);
+		border-bottom: var(--border);
+	}
+
+	.stat {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		padding: var(--space-4) var(--space-6);
+		background: var(--bg);
+	}
+
+	@media (min-width: 48rem) {
+		.stat {
+			padding: var(--space-6) var(--space-10);
+		}
+	}
+
+	.stat-label {
+		color: var(--muted);
+	}
+
+	.stat-value {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: var(--text-base);
+		font-weight: 500;
+		line-height: var(--text-base-leading);
+		font-variant-numeric: tabular-nums;
+		color: var(--ink-strong);
+	}
+
+	@media (min-width: 48rem) {
+		.stat-value {
+			font-size: var(--text-lg);
+			line-height: var(--text-lg-leading);
+		}
+	}
+
+	.xo-noscript {
+		padding: var(--space-6);
+		border-bottom: var(--border);
+		color: var(--muted);
+	}
+
+	/* The panel above the board on phones and tablets; beside it from 64rem. */
+	.xo-stage {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	@media (min-width: 64rem) {
+		.xo-stage {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+		}
+	}
+
+	.xo-panel {
+		padding: var(--space-8) var(--space-6);
+		border-bottom: var(--border);
+	}
+
+	@media (min-width: 48rem) {
+		.xo-panel {
+			padding: var(--space-10);
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.xo-panel {
+			border-right: var(--border);
+			border-bottom: 0;
+		}
+	}
+
+	.xo-step {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+	}
+
+	.xo-kicker {
+		color: var(--accent-ink);
+	}
+
+	.xo-outcome[data-outcome='win'] {
+		color: var(--success);
+	}
+
+	.xo-heading {
+		font-family: var(--font-display);
+		font-size: var(--text-2xl);
+		font-weight: 500;
+		line-height: var(--leading-display-1);
+		letter-spacing: var(--tracking-display-1);
+		color: var(--ink-strong);
+		text-wrap: balance;
+	}
+
+	@media (min-width: 48rem) {
+		.xo-heading {
+			font-size: var(--text-3xl);
+		}
+	}
+
+	.xo-heading:focus {
+		outline: none;
+	}
+
+	.xo-text {
+		max-width: 32rem;
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	/* Setup: two large choices, each showing its symbol. */
+	.xo-pick {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--space-3);
+		max-width: 28rem;
+		margin-top: var(--space-3);
+	}
+
+	.xo-pick-button {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-3);
+		margin: 0;
+		padding: var(--space-6) var(--space-4);
+		border: var(--border-strong);
+		background: var(--bg);
+		color: var(--ink);
+		cursor: pointer;
+		transition:
+			background-color var(--duration-invert) linear,
+			color var(--duration-invert) linear,
+			border-color var(--duration-invert) linear;
+	}
+
+	.xo-pick-button .xo-mark {
+		width: 64px;
+		height: 64px;
+		opacity: 1;
+	}
+
+	@media (hover: hover) {
+		.xo-pick-button:hover {
+			border-color: var(--ink);
+			background: var(--bg-raised);
+		}
+	}
+
+	.xo-pick-button:disabled {
+		cursor: default;
+		opacity: 0.5;
+	}
+
+	/* The match: whose turn, and who plays which symbol. */
+	.xo-thinking {
+		margin-top: calc(-1 * var(--space-2));
+	}
+
+	.xo-sides {
+		display: flex;
+		gap: var(--space-3);
+		margin: var(--space-3) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.xo-side {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-height: 48px;
+		padding: var(--space-2) var(--space-4);
+		border: var(--border);
+		color: var(--muted);
+	}
+
+	/* Whoever's turn it is gets a strong border and full ink. */
+	.xo-side[data-active] {
+		border: var(--border-strong);
+		border-color: var(--ink);
+		color: var(--ink);
+	}
+
+	.xo-side-mark {
+		font-family: var(--font-display);
+		font-size: var(--text-xl);
+		font-weight: 600;
+		line-height: 1;
+	}
+
+	.xo-side[data-mark='X'] .xo-side-mark {
+		color: var(--principle-blue);
+	}
+
+	.xo-side[data-mark='O'] .xo-side-mark {
+		color: var(--principle-coral);
+	}
+
+	.xo-dots span {
+		display: inline-block;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.xo-dots span {
+			animation: xo-dot 1.2s var(--ease-in-out) infinite both;
+		}
+
+		.xo-dots span:nth-child(2) {
+			animation-delay: 0.2s;
+		}
+
+		.xo-dots span:nth-child(3) {
+			animation-delay: 0.4s;
+		}
+	}
+
+	@keyframes xo-dot {
+		0%,
+		80%,
+		100% {
+			opacity: 0.2;
+		}
+		40% {
+			opacity: 1;
+		}
+	}
+
+	.xo-actions {
+		margin-top: var(--space-3);
+	}
+
+	/* The board: as large as the column allows, up to 36rem, always square. */
+	.xo-board-wrap {
+		display: grid;
+		place-items: center;
+		padding: var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.xo-board-wrap {
+			padding: var(--space-10);
+		}
+	}
+
+	.xo-board {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 3px;
+		width: min(100%, 36rem);
+		aspect-ratio: 1;
+		/* The gaps are the familiar # lines; there's no outer border. */
+		background: var(--ink-strong);
+	}
+
+	.xo-cell {
+		position: relative;
+		display: grid;
+		place-items: center;
+		aspect-ratio: 1;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: var(--bg);
+		color: var(--ink);
+		cursor: pointer;
+		transition: background-color var(--transition-default);
+	}
+
+	/* The focus ring sits inside the square so the grid lines don't hide it. */
+	.xo-cell:focus-visible {
+		outline-offset: calc(-1 * var(--focus-width) - 4px);
+	}
+
+	.xo-cell[aria-disabled='true'] {
+		cursor: default;
+	}
+
+	/* Before a match starts the board waits, faded. */
+	.xo-stage[data-phase='setup'] .xo-board {
+		opacity: 0.35;
+	}
+
+	/* During the computer's turn the board waits. */
+	.xo-board[data-turn='computer'] .xo-cell {
+		cursor: progress;
+	}
+
+	.xo-mark {
+		width: 72%;
+		height: 72%;
+		fill: none;
+		stroke-width: 9;
+		stroke-linecap: round;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.xo-mark--x {
+		color: var(--principle-blue);
+		stroke: currentColor;
+	}
+
+	.xo-mark--o {
+		color: var(--principle-coral);
+		stroke: currentColor;
+	}
+
+	/* Both symbols share the cell; the placed one shows. */
+	.xo-cell .xo-mark {
+		grid-area: 1 / 1;
+	}
+
+	.xo-cell[data-mark='X'] .xo-mark--x,
+	.xo-cell[data-mark='O'] .xo-mark--o {
+		opacity: 1;
+	}
+
+	/* On the player's turn, an empty square previews their symbol on hover. */
+	@media (hover: hover) {
+		.xo-board[data-turn='player'] .xo-cell:not([data-mark]):hover {
+			background: var(--bg-raised);
+		}
+
+		.xo-board[data-turn='player'][data-player='X'] .xo-cell:not([data-mark]):hover .xo-mark--x,
+		.xo-board[data-turn='player'][data-player='O'] .xo-cell:not([data-mark]):hover .xo-mark--o {
+			opacity: 0.22;
+		}
+	}
+
+	/* The computer's latest move sits on a sunken square until the next move. */
+	.xo-board[data-turn='player'] .xo-cell[data-last] {
+		background: var(--bg-sunken);
+	}
+
+	/* The winning line: its squares tinted in the winner's color. */
+	.xo-cell[data-win][data-mark='X'] {
+		background: color-mix(in srgb, var(--principle-blue) 14%, var(--bg));
+	}
+
+	.xo-cell[data-win][data-mark='O'] {
+		background: color-mix(in srgb, var(--principle-coral) 14%, var(--bg));
+	}
+
+	/* A placed symbol scales in; it just appears with reduced motion. */
+	@media (prefers-reduced-motion: no-preference) {
+		.xo-cell[data-mark] .xo-mark {
+			transition:
+				opacity var(--duration-200) var(--ease-in-out),
+				transform var(--duration-200) var(--ease-in-out);
+		}
+
+		.xo-cell:not([data-mark]) .xo-mark {
+			transform: scale(0.8);
+		}
+	}
+
+	[hidden] {
+		display: none !important;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.xo-cell,
+		.xo-pick-button {
+			transition: none;
+		}
+	}
+</style>

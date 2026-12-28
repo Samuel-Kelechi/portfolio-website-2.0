@@ -1,0 +1,1262 @@
+---
+// Easy Teasy (first called The Nine, hence the file names and URL): stats
+// (score, best, streak, four lives, refill countdown), twenty
+// tiles, and one dialog that shows the selected tile's brain teaser on a
+// 60-second clock. Rules and
+// dealing live in src/games/the-nine/engine.ts, questions in
+// src/games/the-nine/bank/. The bank is validated here, at build time.
+import Button from '../Button.astro';
+import { bank } from '../../games/the-nine/bank';
+import { MAX_LIVES, QUESTION_MS, REFILL_MS, TILE_COUNT } from '../../games/the-nine/engine';
+import { validateBank } from '../../games/the-nine/types';
+import { formatCountdown } from '../../games/shared/storage';
+
+validateBank(bank, TILE_COUNT + 1);
+
+const tiles = Array.from({ length: TILE_COUNT }, (_, i) => String(i + 1).padStart(2, '0'));
+
+// Tile number colors: the six Principles card colors, in turn. Each has light
+// and dark values in tokens.css that keep the numbers readable in both themes.
+// Six doesn't divide 4, 5 or 10 (the grid's column counts), so neighbors never match.
+const tileColors = ['blue', 'coral', 'violet', 'amber', 'magenta', 'mint'];
+const lives = Array.from({ length: MAX_LIVES });
+---
+
+<section class="nine" aria-label="Easy Teasy" data-the-nine>
+	<dl class="nine-stats">
+		<div class="stat">
+			<dt class="label stat-label">Score</dt>
+			<dd class="stat-value" data-score>0</dd>
+		</div>
+		<div class="stat">
+			<dt class="label stat-label">Personal best</dt>
+			<dd class="stat-value" data-best>0</dd>
+		</div>
+		<div class="stat">
+			<dt class="label stat-label">Streak</dt>
+			<dd class="stat-value" data-streak>0</dd>
+		</div>
+		<div class="stat stat-lives">
+			<dt class="label stat-label">Lives</dt>
+			<dd class="stat-value">
+				<span class="lives-pips" aria-hidden="true">
+					{lives.map(() => <span class="pip" data-pip />)}
+				</span>
+				<span class="lives-count" data-lives>{MAX_LIVES}</span><span class="lives-of">&nbsp;/&nbsp;{MAX_LIVES}</span>
+			</dd>
+		</div>
+		<div class="stat">
+			<dt class="label stat-label">Refill in</dt>
+			<!-- role=timer is never announced on its own, so the seconds don't spam screen readers. -->
+			<dd class="stat-value stat-timer" role="timer" data-refill>Lives full</dd>
+		</div>
+	</dl>
+
+	<div class="nine-notice" data-notice tabindex="-1" hidden>
+		<p class="notice-title">Out of lives</p>
+		<p class="notice-countdown">
+			<span class="label notice-label">Lives refill in</span>
+			<span class="notice-time" data-notice-time>{formatCountdown(REFILL_MS)}</span>
+		</p>
+		<p class="notice-text">
+			All four lives come back when the countdown ends. The tiles stay locked until then, and a new run starts when
+			they refill. Your personal best is saved.
+		</p>
+	</div>
+
+	<noscript>
+		<p class="nine-noscript">Easy Teasy needs JavaScript to deal its questions. Turn it on to play.</p>
+	</noscript>
+
+	<h2 class="visually-hidden">Tiles</h2>
+	<div class="board">
+	<ul class="tiles" role="list">
+		{
+			tiles.map((number, index) => (
+				<li class="tile-cell">
+					<button
+						class="tile"
+						type="button"
+						data-tile={index}
+						aria-haspopup="dialog"
+						style={`--tile-color: var(--principle-${tileColors[index % tileColors.length]})`}
+						disabled
+					>
+						<span class="visually-hidden">Tile </span>
+						<span class="tile-number">{number}</span>
+						<span class="tile-done" data-tile-done hidden>
+							<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+								<path d="m3 8.5 3.25 3L13 4.5" fill="none" stroke="currentColor" stroke-width="1.75" />
+							</svg>
+							<span class="visually-hidden">, completed</span>
+						</span>
+						<!-- The open question's time left. Read out once as "in progress"; the seconds aren't. -->
+						<span class="label tile-clock" data-tile-clock hidden>
+							<span aria-hidden="true" data-tile-clock-time>{formatCountdown(QUESTION_MS)}</span>
+							<span class="visually-hidden">, in progress</span>
+						</span>
+					</button>
+				</li>
+			))
+		}
+	</ul>
+	<p class="board-complete" data-board-complete aria-hidden="true" hidden>
+		<span class="board-complete-count">20/20</span> complete
+	</p>
+	</div>
+
+	<p class="visually-hidden" role="status" data-announce></p>
+
+	<dialog class="teaser" aria-labelledby="teaser-question" data-teaser>
+		<form class="teaser-form" data-teaser-form novalidate>
+			<div class="teaser-bar">
+				<p class="label teaser-meta" data-teaser-meta>Tile 01</p>
+				<button class="teaser-close" type="button" aria-label="Close" data-teaser-close>
+					<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+						<path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.5" />
+					</svg>
+				</button>
+			</div>
+			<div class="teaser-clock">
+				<p class="label teaser-clock-label" id="teaser-clock-label">Time left</p>
+				<!-- role=timer isn't announced on its own, so the seconds don't flood screen readers. -->
+				<p class="teaser-clock-time" role="timer" aria-labelledby="teaser-clock-label" data-teaser-time>
+					{formatCountdown(QUESTION_MS)}
+				</p>
+			</div>
+			<div class="teaser-meter" aria-hidden="true"><span class="teaser-meter-fill" data-teaser-meter></span></div>
+			<fieldset class="teaser-body">
+				<legend class="teaser-question" id="teaser-question" data-teaser-question></legend>
+				<div class="teaser-options" data-teaser-options></div>
+			</fieldset>
+			<div class="teaser-result" data-teaser-result tabindex="-1" hidden>
+				<p class="result-title" data-result-title></p>
+				<p class="result-answer" data-result-answer></p>
+				<p class="result-explanation" data-result-explanation></p>
+			</div>
+			<div class="teaser-actions">
+				<p class="label teaser-hint" data-teaser-hint>Choose an answer</p>
+				<div data-submit-wrap>
+					<Button type="submit" data-teaser-submit disabled>Submit</Button>
+				</div>
+				<div data-done-wrap hidden>
+					<Button variant="secondary" data-teaser-done>Back to tiles</Button>
+				</div>
+			</div>
+			<p class="visually-hidden" role="status" data-teaser-announce></p>
+		</form>
+	</dialog>
+</section>
+
+<script>
+	import { bank } from '../../games/the-nine/bank';
+	import {
+		Dealer,
+		LOW_TIME_MS,
+		MAX_LIVES,
+		QUESTION_MS,
+		STATE_KEY,
+		applyRefill,
+		isExpired,
+		loadState,
+		saveState,
+		scoreAnswer,
+		startQuestion,
+		type AnswerResult,
+		type DealtQuestion,
+		type PlayerState,
+	} from '../../games/the-nine/engine';
+	import { formatCountdown } from '../../games/shared/storage';
+
+	const root = document.querySelector<HTMLElement>('[data-the-nine]');
+	if (root) init(root);
+
+	function init(root: HTMLElement) {
+		const $ = <T extends Element = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+		const tileButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-tile]')];
+		const pips = [...root.querySelectorAll<HTMLElement>('[data-pip]')];
+		const dialog = $<HTMLDialogElement>('[data-teaser]');
+		const form = $<HTMLFormElement>('[data-teaser-form]');
+		const optionsBox = $('[data-teaser-options]');
+		const submit = $<HTMLButtonElement>('[data-teaser-submit]');
+		const submitWrap = $('[data-submit-wrap]');
+		const doneWrap = $('[data-done-wrap]');
+		const done = $<HTMLButtonElement>('[data-teaser-done]');
+		const hint = $('[data-teaser-hint]');
+		const result = $('[data-teaser-result]');
+		const notice = $('[data-notice]');
+		const pageAnnouncer = $('[data-announce]');
+		const dialogAnnouncer = $('[data-teaser-announce]');
+		const clockTime = $('[data-teaser-time]');
+		const meter = $('[data-teaser-meter]');
+		const tileClocks = tileButtons.map((button) => button.querySelector<HTMLElement>('[data-tile-clock]')!);
+
+		const dealer = new Dealer(bank);
+		let state: PlayerState = applyRefill(loadState());
+		let dealt: DealtQuestion[] = dealer.dealAll(tileButtons.length);
+		syncPending();
+		saveState(state);
+		const boardComplete = $('[data-board-complete]');
+		let completeTimer = 0;
+		let celebrate = false;
+
+		let activeTile = -1;
+		let answered = false;
+		let opener: HTMLButtonElement | null = null;
+		/** The option picked but not yet submitted, kept if the dialog is closed and reopened. */
+		let picked: number | null = null;
+		/** Time left when the clock stopped, shown in the dialog after answering. */
+		let stoppedLeft = QUESTION_MS;
+		/** The deadline the low-time warning was last announced for, so it's said once. */
+		let warnedFor = 0;
+
+		// Outside content is inert while the modal is open, so the dialog has its own status message.
+		const announce = (message: string) => {
+			const target = dialog.open ? dialogAnnouncer : pageAnnouncer;
+			// Clear first so the same message is announced again.
+			target.textContent = '';
+			window.setTimeout(() => (target.textContent = message), 50);
+		};
+
+		const secondsLeft = (ms: number) => {
+			const s = Math.max(0, Math.ceil(ms / 1000));
+			return `${s} ${s === 1 ? 'second' : 'seconds'}`;
+		};
+
+		/** Puts the open question (saved, or opened in another tab) back on its tile. */
+		function syncPending() {
+			const pending = state.pending;
+			if (!pending) return;
+			const question = dealer.restore(pending);
+			if (!question) {
+				state = { ...state, pending: null };
+				return;
+			}
+			const current = dealt[pending.tile];
+			if (current.teaser.id === pending.id && current.order.join() === pending.order.join()) return;
+			dealt[pending.tile] = question;
+			dealt.forEach((d, i) => {
+				if (i !== pending.tile && d.teaser.id === pending.id) dealt[i] = dealer.draw(dealt.map((x) => x.teaser.id));
+			});
+		}
+
+		const numberOf = (index: number) => String(index + 1).padStart(2, '0');
+
+		function render() {
+			$('[data-score]').textContent = state.score.toLocaleString('en-GB');
+			$('[data-best]').textContent = state.best.toLocaleString('en-GB');
+			$('[data-streak]').textContent = String(state.streak);
+			$('[data-lives]').textContent = String(state.lives);
+			pips.forEach((pip, i) => pip.toggleAttribute('data-lost', i >= state.lives));
+			const out = state.lives === 0;
+			notice.hidden = !out;
+			const openTile = state.pending?.tile ?? -1;
+			tileButtons.forEach((button, i) => {
+				const cleared = state.cleared.includes(i);
+				// While a question is open, the other tiles wait until it's answered or times out.
+				button.disabled = out || cleared || (openTile >= 0 && i !== openTile);
+				button.toggleAttribute('data-cleared', cleared);
+				button.toggleAttribute('data-open', i === openTile);
+				button.querySelector<HTMLElement>('[data-tile-done]')!.hidden = !cleared;
+				tileClocks[i].hidden = i !== openTile;
+			});
+			renderTimer();
+			renderClock();
+		}
+
+		/** The question clock: on the open tile, and in the dialog. */
+		function renderClock() {
+			const pending = state.pending;
+			const running = pending !== null && dialog.open && activeTile === pending.tile && !answered;
+			const left = pending ? Math.max(0, pending.deadline - Date.now()) : 0;
+			if (pending) {
+				const clock = tileClocks[pending.tile];
+				clock.querySelector('[data-tile-clock-time]')!.textContent = formatCountdown(left);
+				clock.toggleAttribute('data-low', left <= LOW_TIME_MS);
+			}
+			const shown = running ? left : stoppedLeft;
+			const text = formatCountdown(shown);
+			if (clockTime.textContent !== text) clockTime.textContent = text;
+			const low = running && left <= LOW_TIME_MS;
+			clockTime.toggleAttribute('data-low', low);
+			meter.toggleAttribute('data-low', low);
+			meter.style.transform = `scaleX(${Math.min(1, shown / QUESTION_MS)})`;
+		}
+
+		function renderTimer() {
+			const text = state.refillAt === null ? 'Lives full' : formatCountdown(state.refillAt - Date.now());
+			$('[data-refill]').textContent = text;
+			$('[data-notice-time]').textContent = state.refillAt === null ? '' : text;
+		}
+
+		function setState(next: PlayerState) {
+			state = next;
+			saveState(state);
+			render();
+		}
+
+		function tick() {
+			if (isExpired(state)) {
+				timeOut();
+				return;
+			}
+			const pending = state.pending;
+			if (
+				pending &&
+				dialog.open &&
+				activeTile === pending.tile &&
+				warnedFor !== pending.deadline &&
+				pending.deadline - Date.now() <= LOW_TIME_MS
+			) {
+				warnedFor = pending.deadline;
+				announce(`${secondsLeft(LOW_TIME_MS)} left.`);
+			}
+			renderClock();
+			const next = applyRefill(state);
+			if (next !== state) {
+				const wasOut = state.lives === 0;
+				setState(next);
+				announce(
+					wasOut
+						? `Your ${MAX_LIVES} lives are back. A new run has started.`
+						: `Your lives have refilled: ${MAX_LIVES} of ${MAX_LIVES}.`,
+				);
+				if (wasOut && !dialog.open) tileButtons[0].focus();
+			} else {
+				renderTimer();
+			}
+		}
+
+		/** The nearest selectable tile from `index` (itself included), searching forward, then back. */
+		function nearestOpen(index: number): HTMLButtonElement | null {
+			for (let d = 0; d < tileButtons.length; d++) {
+				for (const i of [index + d, index - d]) if (tileButtons[i] && !tileButtons[i].disabled) return tileButtons[i];
+			}
+			return null;
+		}
+
+		function showBoardComplete() {
+			boardComplete.hidden = false;
+			// Restart the fade even if the last one is still showing.
+			boardComplete.classList.remove('is-showing');
+			void boardComplete.offsetWidth;
+			boardComplete.classList.add('is-showing');
+			window.clearTimeout(completeTimer);
+			completeTimer = window.setTimeout(() => {
+				boardComplete.classList.remove('is-showing');
+				boardComplete.hidden = true;
+			}, 2600);
+			announce('20 out of 20 complete. All tiles are back with new questions. Your streak continues.');
+		}
+
+		/** Fills the dialog with the question on `index`, ready to answer. */
+		function fillDialog(index: number) {
+			activeTile = index;
+			answered = false;
+			opener = tileButtons[index];
+			const { teaser, options } = dealt[index];
+			$('[data-teaser-meta]').textContent =
+				`Tile ${numberOf(index)} · ${teaser.difficulty[0].toUpperCase()}${teaser.difficulty.slice(1)}`;
+			$('[data-teaser-question]').textContent = teaser.question;
+			optionsBox.replaceChildren(
+				...options.map((text, i) => {
+					const label = document.createElement('label');
+					label.className = 'option';
+					const input = document.createElement('input');
+					input.type = 'radio';
+					input.name = 'answer';
+					input.value = String(i);
+					input.className = 'option-input';
+					input.checked = i === picked;
+					const letter = document.createElement('span');
+					letter.className = 'label option-letter';
+					letter.setAttribute('aria-hidden', 'true');
+					letter.textContent = 'ABCDE'[i];
+					const span = document.createElement('span');
+					span.className = 'option-text';
+					span.textContent = text;
+					const tag = document.createElement('span');
+					tag.className = 'label option-tag';
+					label.append(input, letter, span, tag);
+					return label;
+				}),
+			);
+			result.hidden = true;
+			submitWrap.hidden = false;
+			doneWrap.hidden = true;
+			hint.hidden = picked !== null;
+			hint.textContent = 'Choose an answer';
+			submit.disabled = picked === null;
+		}
+
+		function openTile(index: number) {
+			if (state.lives === 0 || state.cleared.includes(index)) return;
+			if (state.pending && state.pending.tile !== index) return;
+			if (isExpired(state)) {
+				timeOut();
+				return;
+			}
+			// A newly opened question gets a full minute; reopening one carries on its clock.
+			const fresh = state.pending === null;
+			if (fresh) {
+				picked = null;
+				state = startQuestion(state, index, dealt[index]);
+				saveState(state);
+			}
+			fillDialog(index);
+			dialog.showModal();
+			render();
+			(
+				optionsBox.querySelector<HTMLInputElement>('input:checked') ?? optionsBox.querySelector<HTMLInputElement>('input')
+			)?.focus();
+			announce(
+				fresh
+					? `You have ${secondsLeft(QUESTION_MS)} to answer.`
+					: `${secondsLeft(state.pending!.deadline - Date.now())} left.`,
+			);
+		}
+
+		/** Shows the outcome in the dialog and deals new questions. */
+		function finish(outcome: AnswerResult, question: DealtQuestion, choice: number | null) {
+			answered = true;
+			picked = null;
+			const timedOut = choice === null;
+
+			// Show the answer, marked in words as well as color.
+			optionsBox.querySelectorAll<HTMLLabelElement>('.option').forEach((label, i) => {
+				const input = label.querySelector('input')!;
+				input.disabled = true;
+				const tag = label.querySelector('.option-tag')!;
+				if (i === question.answer) {
+					label.dataset.state = 'correct';
+					tag.textContent = 'Correct answer';
+				} else if (i === choice) {
+					label.dataset.state = 'wrong';
+					tag.textContent = 'Your answer';
+				}
+			});
+
+			const answerText = question.options[question.answer];
+			const lead = timedOut ? 'Time’s up.' : 'Not quite.';
+			$('[data-result-title]').textContent = outcome.correct
+				? `Correct. +${outcome.points} points${outcome.state.streak > 1 ? ` (streak of ${outcome.state.streak})` : ''}.${outcome.newBest ? ' New personal best!' : ''}`
+				: outcome.state.lives === 0
+					? `${lead} That was your last life.`
+					: `${lead} You lost a life: ${outcome.state.lives} left. All tiles are back with new questions.${outcome.state.streak > 0 ? ` Your streak of ${outcome.state.streak} carries on.` : ''}`;
+			if (outcome.boardComplete) {
+				$('[data-result-title]').textContent += ' 20/20 complete: all tiles are back with new questions.';
+			}
+			result.dataset.outcome = outcome.correct ? 'correct' : 'wrong';
+			$('[data-result-answer]').textContent = `Answer: ${answerText}`;
+			$('[data-result-explanation]').textContent = question.teaser.explanation;
+			result.hidden = false;
+			submitWrap.hidden = true;
+			hint.hidden = true;
+			doneWrap.hidden = false;
+
+			// Replace questions straight away: every tile after a wrong answer or a
+			// full board, so no number keeps its question; otherwise just this one.
+			dealer.markAnswered(question.teaser.id);
+			if (outcome.reshuffle) dealt = dealer.dealAll(tileButtons.length);
+			else dealt[activeTile] = dealer.draw(dealt.map((d) => d.teaser.id));
+			celebrate = outcome.boardComplete;
+
+			setState(outcome.state);
+			result.focus();
+		}
+
+		/** The open question ran out of time: a wrong answer, with the answer shown. */
+		function timeOut() {
+			const pending = state.pending!;
+			const question = dealt[pending.tile];
+			stoppedLeft = 0;
+			// If the dialog was closed (or showed something else), bring the question back to show the answer.
+			if (!dialog.open || activeTile !== pending.tile || answered) {
+				picked = null;
+				fillDialog(pending.tile);
+				if (!dialog.open) dialog.showModal();
+			}
+			finish(scoreAnswer(state, false, pending.tile), question, null);
+		}
+
+		function closeDialog() {
+			if (dialog.open) dialog.close();
+		}
+
+		optionsBox.addEventListener('change', () => {
+			if (answered) return;
+			const choice = form.querySelector<HTMLInputElement>('input[name="answer"]:checked');
+			picked = choice ? Number(choice.value) : null;
+			submit.disabled = picked === null;
+			hint.hidden = picked !== null;
+		});
+
+		form.addEventListener('submit', (event) => {
+			event.preventDefault();
+			if (answered || activeTile < 0 || state.pending?.tile !== activeTile) return;
+			const choice = form.querySelector<HTMLInputElement>('input[name="answer"]:checked');
+			if (!choice) return;
+			// An answer after the deadline doesn't count.
+			if (isExpired(state)) {
+				timeOut();
+				return;
+			}
+			// Submitting stops the clock.
+			stoppedLeft = state.pending!.deadline - Date.now();
+			const question = dealt[activeTile];
+			const choiceIndex = Number(choice.value);
+			finish(scoreAnswer(state, choiceIndex === question.answer, activeTile), question, choiceIndex);
+		});
+
+		done.addEventListener('click', closeDialog);
+		$('[data-teaser-close]').addEventListener('click', closeDialog);
+		// Clicking the backdrop closes too.
+		dialog.addEventListener('click', (event) => {
+			if (event.target === dialog) closeDialog();
+		});
+		dialog.addEventListener('close', () => {
+			const from = activeTile >= 0 ? activeTile : 0;
+			activeTile = -1;
+			// Closing doesn't stop the clock: the tile shows the time left.
+			if (state.pending) {
+				announce(
+					`Tile ${numberOf(state.pending.tile)} is still open, with ${secondsLeft(state.pending.deadline - Date.now())} left. The other tiles unlock once you answer it.`,
+				);
+			}
+			render();
+			if (state.lives === 0) notice.focus();
+			else (opener && !opener.disabled ? opener : nearestOpen(from))?.focus();
+			if (celebrate) {
+				celebrate = false;
+				showBoardComplete();
+			}
+		});
+
+		// Tiles: click or Enter/Space (native buttons); arrow keys move across the grid.
+		tileButtons.forEach((button, index) => {
+			button.addEventListener('click', () => openTile(index));
+			button.addEventListener('keydown', (event) => {
+				const columns = Math.max(
+					1,
+					getComputedStyle(button.closest('.tiles')!).gridTemplateColumns.split(' ').length,
+				);
+				const moves: Record<string, number> = {
+					ArrowRight: 1,
+					ArrowLeft: -1,
+					ArrowDown: columns,
+					ArrowUp: -columns,
+				};
+				// Completed tiles are disabled, so keep going in the same direction
+				// until an available tile; Home and End find the first and last.
+				let step: number;
+				let target: number;
+				if (event.key in moves) [step, target] = [moves[event.key], index + moves[event.key]];
+				else if (event.key === 'Home') [step, target] = [1, 0];
+				else if (event.key === 'End') [step, target] = [-1, tileButtons.length - 1];
+				else return;
+				event.preventDefault();
+				while (tileButtons[target]?.disabled) target += step;
+				tileButtons[target]?.focus();
+			});
+		});
+
+		// Another tab played: pick up its progress.
+		window.addEventListener('storage', (event) => {
+			if (event.key === null || event.key === STATE_KEY) {
+				const before = state.pending;
+				state = applyRefill(loadState());
+				syncPending();
+				// The question this dialog shows was answered or timed out in the other tab.
+				if (dialog.open && !answered && state.pending?.tile !== activeTile) closeDialog();
+				if (before?.deadline !== state.pending?.deadline) picked = null;
+				render();
+			}
+		});
+		document.addEventListener('visibilitychange', () => {
+			if (!document.hidden) tick();
+		});
+
+		render();
+		// A quarter-second tick keeps the question clock and its bar smooth; the text only changes each second.
+		window.setInterval(tick, 250);
+		// Time that ran out while the page was closed counts on the next visit.
+		if (isExpired(state)) timeOut();
+	}
+</script>
+
+<style>
+	/* Stats: cells on solid --bg separated by 1px lines, like the footer grid. */
+	.nine-stats {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1px;
+		margin: 0;
+		background: var(--line);
+		border-bottom: var(--border);
+	}
+
+	@media (min-width: 48rem) {
+		.nine-stats {
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+		}
+	}
+
+	.stat {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		padding: var(--space-4) var(--space-6);
+		background: var(--bg);
+	}
+
+	/* Lives get the full width on phones, where the pips need the room. */
+	.stat-lives {
+		grid-column: 1 / -1;
+		order: -1;
+	}
+
+	@media (min-width: 48rem) {
+		.stat {
+			padding: var(--space-6) var(--space-10);
+		}
+
+		.stat-lives {
+			grid-column: auto;
+			order: 0;
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.nine-stats {
+			grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr) minmax(0, 1fr);
+		}
+	}
+
+	.stat-label {
+		color: var(--muted);
+	}
+
+	.stat-value {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-3);
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: var(--text-base);
+		font-weight: 500;
+		line-height: var(--text-base-leading);
+		font-variant-numeric: tabular-nums;
+		color: var(--ink-strong);
+	}
+
+	/* The countdown matches the other values; tabular figures keep it steady. */
+	.stat-timer {
+		letter-spacing: 0.01em;
+	}
+
+	@media (min-width: 48rem) {
+		.stat-value {
+			font-size: var(--text-lg);
+			line-height: var(--text-lg-leading);
+		}
+	}
+
+	.lives-pips {
+		display: inline-flex;
+		gap: 4px;
+	}
+
+	/* A life: a filled square; a lost one: an outline. */
+	.pip {
+		width: 10px;
+		height: 10px;
+		border: 1px solid var(--ink);
+		background: var(--ink);
+		transition:
+			background-color var(--duration-200) var(--ease-in-out),
+			border-color var(--duration-200) var(--ease-in-out);
+	}
+
+	.pip[data-lost] {
+		border-color: var(--line-strong);
+		background: transparent;
+	}
+
+	.lives-count {
+		margin-left: var(--space-1);
+	}
+
+	.lives-of {
+		margin-left: calc(-1 * var(--space-3));
+		color: var(--muted);
+	}
+
+	.nine-notice {
+		padding: var(--space-6);
+		border-bottom: var(--border);
+		background: var(--bg-sunken);
+	}
+
+	@media (min-width: 48rem) {
+		.nine-notice {
+			padding: var(--space-6) var(--space-10);
+		}
+	}
+
+	.notice-title {
+		font-family: var(--font-display);
+		font-size: var(--text-xl);
+		font-weight: 500;
+		color: var(--ink-strong);
+	}
+
+	.notice-text {
+		max-width: 44rem;
+		margin-top: var(--space-2);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	/* The refill countdown, large enough to read at a glance. */
+	.notice-countdown {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-2) var(--space-3);
+		margin-top: var(--space-3);
+	}
+
+	.notice-label {
+		color: var(--muted);
+	}
+
+	.notice-time {
+		color: var(--ink-strong);
+		font-family: var(--font-display);
+		font-size: var(--text-3xl);
+		font-weight: 500;
+		line-height: 1;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.nine-noscript {
+		padding: var(--space-6);
+		border-bottom: var(--border);
+		color: var(--muted);
+	}
+
+	/* Tiles: 4 across on phones, 5 from 40rem, 10 from 64rem; 1px lines between. */
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 1px;
+		margin: 0;
+		padding: 0;
+		background: var(--line);
+		list-style: none;
+	}
+
+	@media (min-width: 40rem) {
+		.tiles {
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.tiles {
+			grid-template-columns: repeat(10, minmax(0, 1fr));
+		}
+	}
+
+	.tile-cell {
+		display: flex;
+		background: var(--bg);
+	}
+
+	.tile {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: var(--space-2);
+		aspect-ratio: 1;
+		min-height: 72px;
+		margin: 0;
+		padding: var(--space-3);
+		border: 0;
+		background: var(--bg);
+		color: var(--ink-strong);
+		text-align: left;
+		cursor: pointer;
+		transition:
+			background-color var(--duration-invert) linear,
+			color var(--duration-invert) linear;
+	}
+
+	@media (min-width: 48rem) {
+		.tile {
+			padding: var(--space-4);
+		}
+	}
+
+	/* The focus ring sits inside the tile so the grid lines don't clip it. */
+	.tile:focus-visible {
+		outline-offset: calc(-1 * var(--focus-width) - 2px);
+	}
+
+	/* Each tile's number has its own color (--tile-color, set per tile). */
+	.tile-number {
+		color: var(--tile-color, var(--ink-strong));
+		font-family: var(--font-display);
+		transition: color var(--duration-invert) linear;
+		font-size: var(--text-3xl);
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: var(--tracking-display-1);
+		font-variant-numeric: tabular-nums;
+	}
+
+	@media (min-width: 64rem) {
+		.tile-number {
+			font-size: var(--text-4xl);
+		}
+	}
+
+	@media (hover: hover) {
+		.tile:not(:disabled):hover {
+			background: var(--invert-bg);
+			color: var(--invert-fg);
+		}
+
+		.tile:not(:disabled):hover .tile-number {
+			color: var(--invert-fg);
+		}
+	}
+
+	.tile:not(:disabled):active,
+	.tile:not(:disabled):active .tile-number {
+		background: var(--invert-bg);
+		color: var(--invert-fg);
+	}
+
+	.tile:disabled {
+		background: var(--bg-sunken);
+		color: var(--faint);
+		cursor: not-allowed;
+	}
+
+	/* Out of lives: numbers fade to --faint, like the rest of the tile. */
+	.tile:disabled .tile-number {
+		color: var(--faint);
+	}
+
+	/* Completed since the last wrong answer: the same surface as an open tile, but the
+	   number is blurred and faded, with a check mark (and ", completed" for
+	   screen readers) so it isn't told apart by blur alone. */
+	.tile[data-cleared] {
+		position: relative;
+		background: var(--bg);
+		cursor: default;
+	}
+
+	.tile[data-cleared] .tile-number {
+		color: var(--tile-color);
+		opacity: 0.35;
+		filter: blur(2px);
+	}
+
+	/* The open question's clock, where the check mark goes on completed tiles. */
+	.tile-clock {
+		display: inline-flex;
+		align-items: center;
+		color: currentColor;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.tile-clock[data-low] {
+		color: var(--danger);
+	}
+
+	@media (hover: hover) {
+		.tile:not(:disabled):hover .tile-clock {
+			color: var(--invert-fg);
+		}
+	}
+
+	.tile:not(:disabled):active .tile-clock {
+		color: var(--invert-fg);
+	}
+
+	/* The open tile keeps a 1px --ink frame inside its cell, so it stands out from the waiting ones. */
+	.tile[data-open] {
+		box-shadow: inset 0 0 0 1px var(--ink);
+	}
+
+	.tile-done {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		color: var(--muted);
+	}
+
+	/* Board: the tiles, with the 20/20 message laid over them. */
+	.board {
+		position: relative;
+	}
+
+	.board-complete {
+		position: absolute;
+		inset: 50% auto auto 50%;
+		z-index: 2;
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-2);
+		margin: 0;
+		padding: var(--space-4) var(--space-6);
+		border: var(--border-strong);
+		background: var(--invert-bg);
+		color: var(--invert-fg);
+		font-family: var(--font-mono);
+		font-size: var(--button-size);
+		font-weight: var(--button-weight);
+		letter-spacing: var(--button-tracking);
+		text-transform: uppercase;
+		white-space: nowrap;
+		pointer-events: none;
+		transform: translate(-50%, -50%);
+	}
+
+	.board-complete-count {
+		font-family: var(--font-display);
+		font-size: var(--text-2xl);
+		letter-spacing: 0;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.board-complete.is-showing {
+			animation: board-complete 2.6s var(--ease-in-out) both;
+		}
+
+		.tile-number {
+			transition:
+				color var(--duration-invert) linear,
+				opacity var(--duration-300) var(--ease-in-out),
+				filter var(--duration-300) var(--ease-in-out);
+		}
+	}
+
+	@keyframes board-complete {
+		0% {
+			opacity: 0;
+			transform: translate(-50%, -40%);
+		}
+		12%,
+		85% {
+			opacity: 1;
+			transform: translate(-50%, -50%);
+		}
+		100% {
+			opacity: 0;
+			transform: translate(-50%, -50%);
+		}
+	}
+
+	/* Question dialog, styled like the contact modal. */
+	.teaser {
+		width: min(40rem, calc(100% - 2 * var(--space-4)));
+		max-height: calc(100dvh - 2 * var(--space-4));
+		padding: 0;
+		border: var(--border);
+		background: var(--bg-raised);
+		color: var(--ink);
+		box-shadow: 0 24px 64px -24px rgb(0 0 0 / 0.35);
+	}
+
+	.teaser::backdrop {
+		background: rgb(0 0 0 / 0.45);
+		-webkit-backdrop-filter: blur(var(--blur-sm));
+		backdrop-filter: blur(var(--blur-sm));
+	}
+
+	.teaser-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-4);
+		padding-left: var(--space-6);
+		border-bottom: var(--border);
+	}
+
+	.teaser-meta {
+		color: var(--muted);
+	}
+
+	.teaser-close {
+		display: grid;
+		place-items: center;
+		width: 48px;
+		height: 48px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-left: var(--border);
+		background: transparent;
+		color: var(--ink);
+		cursor: pointer;
+		transition:
+			background-color var(--duration-invert) linear,
+			color var(--duration-invert) linear;
+	}
+
+	@media (hover: hover) {
+		.teaser-close:hover {
+			background: var(--invert-bg);
+			color: var(--invert-fg);
+		}
+	}
+
+	/* Question clock: the time left, then a 4px bar that shrinks from the right, as in Cluez. */
+	.teaser-clock {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-4);
+		padding: var(--space-3) var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.teaser-clock {
+			padding-inline: var(--space-8);
+		}
+	}
+
+	.teaser-clock-label {
+		color: var(--muted);
+	}
+
+	.teaser-clock-time {
+		font-family: var(--font-display);
+		font-size: var(--text-lg);
+		font-weight: 500;
+		line-height: var(--text-lg-leading);
+		font-variant-numeric: tabular-nums;
+		letter-spacing: 0.01em;
+		color: var(--ink-strong);
+	}
+
+	.teaser-clock-time[data-low] {
+		color: var(--danger);
+	}
+
+	.teaser-meter {
+		height: 4px;
+		border-bottom: var(--border);
+		background: var(--bg-sunken);
+	}
+
+	.teaser-meter-fill {
+		display: block;
+		height: 100%;
+		background: var(--ink);
+		transform-origin: left center;
+	}
+
+	.teaser-meter-fill[data-low] {
+		background: var(--danger);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.teaser-meter-fill {
+			transition: transform 250ms linear;
+		}
+
+		.teaser-clock-time {
+			transition: color var(--transition-default);
+		}
+	}
+
+	.teaser-body {
+		min-width: 0;
+		margin: 0;
+		padding: var(--space-6);
+		border: 0;
+	}
+
+	@media (min-width: 48rem) {
+		.teaser-body {
+			padding: var(--space-8);
+		}
+	}
+
+	.teaser-question {
+		float: left; /* lets the legend wrap like normal text inside the fieldset */
+		width: 100%;
+		padding: 0;
+		font-family: var(--font-display);
+		font-size: var(--text-xl);
+		font-weight: 500;
+		line-height: 1.4;
+		color: var(--ink-strong);
+		text-wrap: pretty;
+	}
+
+	.teaser-options {
+		clear: both;
+		display: grid;
+		gap: var(--space-2);
+		padding-top: var(--space-6);
+	}
+
+	/* Options are built by the script, so they need :global. */
+	.teaser-options :global(.option) {
+		display: grid;
+		grid-template-columns: auto auto 1fr;
+		align-items: center;
+		gap: var(--space-3);
+		min-height: 48px;
+		padding: var(--space-3) var(--space-4);
+		border: var(--border-strong);
+		background: var(--bg);
+		cursor: pointer;
+		transition:
+			border-color var(--transition-default),
+			background-color var(--transition-default);
+	}
+
+	.teaser-options :global(.option-input) {
+		width: 18px;
+		height: 18px;
+		margin: 0;
+		accent-color: var(--ink);
+	}
+
+	.teaser-options :global(.option-letter) {
+		color: var(--muted);
+	}
+
+	.teaser-options :global(.option-text) {
+		line-height: 1.4;
+	}
+
+	.teaser-options :global(.option-tag) {
+		grid-column: 3;
+		color: inherit;
+	}
+
+	.teaser-options :global(.option-tag:empty) {
+		display: none;
+	}
+
+	.teaser-options :global(.option:has(:checked)) {
+		border-color: var(--ink);
+		background: var(--bg-raised);
+	}
+
+	.teaser-options :global(.option:has(:focus-visible)) {
+		outline: var(--focus-width) solid var(--focus-color);
+		outline-offset: var(--focus-offset);
+	}
+
+	.teaser-options :global(.option:has(:disabled)) {
+		cursor: default;
+	}
+
+	@media (hover: hover) {
+		.teaser-options :global(.option:not(:has(:disabled)):hover) {
+			border-color: var(--ink);
+		}
+	}
+
+	.teaser-options :global(.option[data-state='correct']) {
+		border-color: var(--success);
+		color: var(--ink-strong);
+	}
+
+	.teaser-options :global(.option[data-state='correct'] .option-tag) {
+		color: var(--success);
+	}
+
+	.teaser-options :global(.option[data-state='wrong']) {
+		border-color: var(--danger);
+	}
+
+	.teaser-options :global(.option[data-state='wrong'] .option-tag) {
+		color: var(--danger);
+	}
+
+	.teaser-result {
+		margin: 0 var(--space-6);
+		padding: var(--space-4) var(--space-4) var(--space-4) var(--space-4);
+		border-left: 2px solid var(--ink);
+		background: var(--bg-sunken);
+	}
+
+	@media (min-width: 48rem) {
+		.teaser-result {
+			margin-inline: var(--space-8);
+		}
+	}
+
+	.teaser-result[data-outcome='correct'] {
+		border-left-color: var(--success);
+	}
+
+	.teaser-result[data-outcome='wrong'] {
+		border-left-color: var(--danger);
+	}
+
+	.teaser-result:focus-visible {
+		outline-offset: var(--focus-offset);
+	}
+
+	.result-title {
+		font-weight: 500;
+		color: var(--ink-strong);
+	}
+
+	.result-answer {
+		margin-top: var(--space-2);
+		font-size: var(--text-sm);
+		color: var(--ink);
+	}
+
+	.result-explanation {
+		margin-top: var(--space-2);
+		font-size: var(--text-sm);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	.teaser-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-3) var(--space-4);
+		padding: var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.teaser-actions {
+			padding: var(--space-6) var(--space-8) var(--space-8);
+		}
+	}
+
+	.teaser-hint {
+		color: var(--muted);
+	}
+
+	[hidden] {
+		display: none !important;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.tile,
+		.tile-number,
+		.pip,
+		.teaser-close {
+			transition: none;
+		}
+	}
+</style>

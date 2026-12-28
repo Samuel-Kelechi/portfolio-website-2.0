@@ -1,0 +1,17 @@
+---
+// Scrabool, the Playground's fifth game. See src/components/games/Scrabool.astro.
+// The word list, definitions and WordNet license are served beside this page
+// by the endpoints in this folder.
+import GamePage from '../../../components/GamePage.astro';
+import Scrabool from '../../../components/games/Scrabool.astro';
+---
+
+<GamePage slug="scrabool">
+	<Fragment slot="intro">
+		<p>
+			A word tile game against the computer. Any real English word counts, and each play shows the words’ scores with
+			a short definition.
+		</p>
+	</Fragment>
+	<Scrabool />
+</GamePage>

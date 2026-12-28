@@ -1,0 +1,22 @@
+---
+// Cluez, the Playground's third game. See src/components/games/Cluez.astro.
+import GamePage from '../../components/GamePage.astro';
+import Cluez from '../../components/games/Cluez.astro';
+---
+
+<GamePage slug="cluez">
+	<Fragment slot="intro">
+		<p>
+			Each question describes something: an animal, a part of your body, something out in space, or something you
+			see every day. Work out what it is. Here’s how to play:
+		</p>
+		<ol class="rules">
+			<li>Read the description and choose the answer that best fits.</li>
+			<li>Each question has 60 seconds.</li>
+			<li>A wrong answer or expired timer ends the run.</li>
+			<li>Each correct answer earns 10 points.</li>
+			<li>The 50/50 lifeline can be used once per run.</li>
+		</ol>
+	</Fragment>
+	<Cluez />
+</GamePage>

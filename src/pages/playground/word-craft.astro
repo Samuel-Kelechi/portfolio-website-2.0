@@ -1,0 +1,24 @@
+---
+// Word Craft, the Playground's second game. See src/components/games/WordCraft.astro.
+import GamePage from '../../components/GamePage.astro';
+import WordCraft from '../../components/games/WordCraft.astro';
+---
+
+<GamePage slug="word-craft">
+	<Fragment slot="intro">
+		<p>Six cards, six hidden words. Here’s how to play:</p>
+		<ol class="rules">
+			<li>Flip any unfinished card to reveal its base word.</li>
+			<li>Find 10 valid English words, of three or more letters, using only the letters in that word.</li>
+			<li>Use each letter no more times than it appears in the base word.</li>
+			<li>Enter words one at a time, and submit each with Enter or the Submit button.</li>
+			<li>Repeated words, the base word itself, and words that aren’t in the word list don’t count.</li>
+			<li>
+				Complete each card within four minutes. The clock starts when you first flip the card and keeps running if
+				you flip it back. If it runs out, the game ends and you can start again with new words.
+			</li>
+			<li>Finish all six cards to complete the game. Each card is worth 10 points, up to 60 a game.</li>
+		</ol>
+	</Fragment>
+	<WordCraft />
+</GamePage>

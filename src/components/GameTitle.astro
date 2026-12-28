@@ -1,0 +1,19 @@
+---
+// A game's title as text, with any characters listed in the game's
+// `titleColors` drawn in their Principles card color (X & O's X and O).
+// Screen readers still read the plain title.
+import type { Game } from '../data/games';
+
+interface Props {
+	game: Pick<Game, 'title' | 'titleColors'>;
+}
+
+const { title, titleColors = {} } = Astro.props.game;
+const parts = [...title].map((char) => ({ char, color: titleColors[char] }));
+---
+
+{
+	parts.map(({ char, color }) =>
+		color ? <span style={`color: var(--principle-${color})`}>{char}</span> : char,
+	)
+}

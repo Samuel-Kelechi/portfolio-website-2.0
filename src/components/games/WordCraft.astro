@@ -1,0 +1,986 @@
+---
+// Word Craft: stats (score, personal best, cards completed, time left), six
+// flip cards in the Principles cards' style, and on each card's back a base
+// word to make ten smaller words from. Rules live in
+// src/games/word-craft/engine.ts, base words in src/games/word-craft/bank.ts.
+//
+// The full word list is read here, at build time, and checked against the
+// bank. Only the words that can be made from the base words reach the page.
+import Button from '../Button.astro';
+import { baseWords } from '../../games/word-craft/bank';
+import { buildDictionary } from '../../games/word-craft/dictionary';
+import { CARD_COUNT, CARD_MS, MIN_WORD_LENGTH, WORDS_NEEDED } from '../../games/word-craft/engine';
+import { formatCountdown } from '../../games/shared/storage';
+import wordList from '../../games/shared/words/enable1.txt?raw';
+
+const dictionary = buildDictionary(baseWords, wordList);
+const data = JSON.stringify({ bank: baseWords, words: dictionary.join(' ') });
+
+// The six Principles card colors, one per card, in their order. Each has light and
+// dark values in tokens.css (5.10:1 or more on --bg-raised in both themes).
+const colors = ['blue', 'coral', 'violet', 'amber', 'magenta', 'mint'];
+const cards = Array.from({ length: CARD_COUNT }, (_, i) => ({
+	index: i,
+	n: String(i + 1).padStart(2, '0'),
+	color: colors[i % colors.length],
+}));
+const fullTime = formatCountdown(CARD_MS);
+---
+
+<section class="ws" aria-label="Word Craft" data-word-craft>
+	<script type="application/json" data-word-craft-data set:html={data} />
+
+	<dl class="ws-stats">
+		<div class="stat">
+			<dt class="label stat-label">Score</dt>
+			<dd class="stat-value" data-score>0</dd>
+		</div>
+		<div class="stat">
+			<dt class="label stat-label">Personal best</dt>
+			<dd class="stat-value" data-best>0</dd>
+		</div>
+		<div class="stat">
+			<dt class="label stat-label">Completed</dt>
+			<dd class="stat-value"><span data-completed>0</span><span class="stat-of">&nbsp;/&nbsp;{CARD_COUNT}</span></dd>
+		</div>
+		<div class="stat">
+			<dt class="label stat-label">Time left</dt>
+			<!-- role=timer is never announced on its own, so the seconds don't spam screen readers. -->
+			<dd class="stat-value" role="timer" data-time>Not started</dd>
+		</div>
+	</dl>
+
+	<div class="ws-notice" data-notice tabindex="-1" hidden>
+		<div class="notice-copy">
+			<p class="notice-title" data-notice-title></p>
+			<p class="notice-text" data-notice-text></p>
+		</div>
+		<Button data-restart>Start again</Button>
+	</div>
+
+	<noscript>
+		<p class="ws-noscript">Word Craft needs JavaScript to deal its words. Turn it on to play.</p>
+	</noscript>
+
+	<h2 class="visually-hidden">Cards</h2>
+	<ol class="ws-cards" role="list">
+		{
+			cards.map(({ index, n, color }) => (
+				<li class="ws-cell">
+					<div class="ws-card" style={`--card-color: var(--principle-${color})`} data-card={index}>
+						<div class="ws-inner">
+							<div class="ws-face ws-front" data-front>
+								<span class="label ws-badge" aria-hidden="true">
+									{n}
+								</span>
+								<span class="ws-check" data-check hidden aria-hidden="true">
+									<svg viewBox="0 0 16 16" width="16" height="16" focusable="false">
+										<path d="m3 8.5 3.25 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2" />
+									</svg>
+								</span>
+								<span class="ws-number" aria-hidden="true">
+									{n}
+								</span>
+								<span class="label ws-solved" data-solved aria-hidden="true" />
+								<span class="label ws-hint" data-hint aria-hidden="true">
+									Click to flip
+								</span>
+								<button class="ws-flip" type="button" data-flip disabled>
+									<span class="visually-hidden" data-flip-label>
+										Card {n}, click to flip
+									</span>
+								</button>
+							</div>
+
+							<div class="ws-face ws-back" data-back inert>
+								<div class="ws-back-top">
+									<p class="ws-timer">
+										<span class="label ws-timer-label">Time left</span>
+										<span class="ws-timer-value" role="timer" data-card-time>
+											{fullTime}
+										</span>
+									</p>
+									<span class="label ws-badge" aria-hidden="true">
+										{n}
+									</span>
+								</div>
+								<h3 class="ws-word" id={`ws-${n}-word`} data-word>
+									Card {n}
+								</h3>
+								<p class="ws-instruction" id={`ws-${n}-help`}>
+									Find {WORDS_NEEDED} words of {MIN_WORD_LENGTH} or more letters in this word, one at a time. Use each
+									letter only as often as it appears.
+								</p>
+								<form class="ws-form" data-form novalidate>
+									<label class="visually-hidden" for={`ws-${n}-input`}>
+										Your words for card {n}
+									</label>
+									<input
+										class="ws-input"
+										id={`ws-${n}-input`}
+										type="text"
+										placeholder="Type in your words here"
+										autocomplete="off"
+										autocapitalize="none"
+										autocorrect="off"
+										spellcheck="false"
+										enterkeyhint="send"
+										aria-describedby={`ws-${n}-help ws-${n}-progress`}
+										data-input
+									/>
+									<div class="ws-form-row">
+										<p class="label ws-progress" id={`ws-${n}-progress`}>
+											<span data-count>0</span> / {WORDS_NEEDED} words
+										</p>
+										<Button type="submit" data-submit>
+											Submit
+										</Button>
+									</div>
+								</form>
+								<p class="ws-feedback" role="status" data-feedback />
+								<ul class="ws-found" role="list" aria-label="Accepted words" data-found />
+								<div class="ws-back-actions">
+									<button class="label ws-unflip" type="button" data-unflip>
+										<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false">
+											<path d="M7.5 2.5 4 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+										</svg>
+										Flip back
+									</button>
+									<span data-next-wrap hidden>
+										<Button variant="secondary" data-next>
+											Choose next card
+										</Button>
+									</span>
+								</div>
+							</div>
+						</div>
+					</div>
+				</li>
+			))
+		}
+	</ol>
+
+	<p class="visually-hidden" role="status" data-announce></p>
+</section>
+
+<script>
+	import {
+		CARD_COUNT,
+		CARD_MS,
+		POINTS_PER_CARD,
+		STORAGE_KEYS,
+		WORDS_NEEDED,
+		applyTimeout,
+		availability,
+		completedCount,
+		isDone,
+		loadBest,
+		loadGame,
+		newGame,
+		recordScore,
+		saveGame,
+		scoreOf,
+		startCard,
+		submitWords,
+		type GameState,
+	} from '../../games/word-craft/engine';
+	import { formatCountdown } from '../../games/shared/storage';
+
+	const root = document.querySelector<HTMLElement>('[data-word-craft]');
+	if (root) init(root);
+
+	function init(root: HTMLElement) {
+		const $ = <T extends Element = HTMLElement>(selector: string, scope: ParentNode = root) =>
+			scope.querySelector<T>(selector)!;
+		const { bank, words } = JSON.parse($('[data-word-craft-data]').textContent || '{}') as {
+			bank: string[];
+			words: string;
+		};
+		const dictionary = new Set(words.split(' '));
+
+		const cards = [...root.querySelectorAll<HTMLElement>('[data-card]')].map((el) => ({
+			el,
+			front: $('[data-front]', el),
+			back: $('[data-back]', el),
+			flip: $<HTMLButtonElement>('[data-flip]', el),
+			flipLabel: $('[data-flip-label]', el),
+			hint: $('[data-hint]', el),
+			solved: $('[data-solved]', el),
+			check: $('[data-check]', el),
+			word: $('[data-word]', el),
+			time: $('[data-card-time]', el),
+			form: $<HTMLFormElement>('[data-form]', el),
+			input: $<HTMLInputElement>('[data-input]', el),
+			submit: $<HTMLButtonElement>('[data-submit]', el),
+			count: $('[data-count]', el),
+			feedback: $('[data-feedback]', el),
+			found: $('[data-found]', el),
+			unflip: $<HTMLButtonElement>('[data-unflip]', el),
+			nextWrap: $('[data-next-wrap]', el),
+			next: $<HTMLButtonElement>('[data-next]', el),
+		}));
+		const notice = $('[data-notice]');
+		const restart = $<HTMLButtonElement>('[data-restart]');
+		const announcer = $('[data-announce]');
+
+		let game: GameState = loadGame(bank, dictionary) ?? newGame(bank);
+		let best = loadBest();
+		/** The card showing its back, or null. Not saved: a reload shows every front. */
+		let flipped: number | null = null;
+		/** Feedback per card, kept while the page is open. */
+		const feedback = new Map<number, { text: string; tone: 'good' | 'bad' | 'mixed' }>();
+		let warned: number | null = null;
+		saveGame(game);
+
+		const numberOf = (i: number) => String(i + 1).padStart(2, '0');
+		const upper = (w: string) => w.toUpperCase();
+		const words10 = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+		const countWord = (n: number, capital = false) => {
+			const w = words10[n] ?? String(n);
+			return capital ? w[0].toUpperCase() + w.slice(1) : w;
+		};
+
+		const announce = (message: string) => {
+			// Clear first so the same message is announced again.
+			announcer.textContent = '';
+			window.setTimeout(() => (announcer.textContent = message), 50);
+		};
+
+		function setGame(next: GameState) {
+			game = next;
+			saveGame(game);
+			render();
+		}
+
+		function render() {
+			$('[data-score]').textContent = String(scoreOf(game));
+			$('[data-best]').textContent = String(best);
+			$('[data-completed]').textContent = String(completedCount(game));
+
+			cards.forEach((c, i) => {
+				const card = game.cards[i];
+				const state = availability(game, i);
+				const done = isDone(card);
+				const isFlipped = flipped === i;
+				c.el.toggleAttribute('data-flipped', isFlipped);
+				c.el.dataset.state = state;
+				// Only the face in view can be reached by keyboard or screen reader.
+				c.front.toggleAttribute('inert', isFlipped);
+				c.back.toggleAttribute('inert', !isFlipped);
+
+				const playable = state === 'open' || state === 'active';
+				c.flip.disabled = false;
+				c.flip.setAttribute('aria-disabled', String(!playable));
+				c.check.hidden = !done;
+				c.solved.textContent = done ? upper(card.base) : '';
+				const hint =
+					state === 'done'
+						? 'Completed'
+						: state === 'active'
+							? 'In progress · Click to flip'
+							: state === 'locked'
+								? `Finish card ${numberOf(game.active!)} first`
+								: state === 'over'
+									? game.status === 'timeout' && game.failed === i
+										? 'Time’s up'
+										: 'Game over'
+									: 'Click to flip';
+				c.hint.textContent = hint;
+				c.flipLabel.textContent =
+					state === 'done' ? `Card ${numberOf(i)}, completed: ${upper(card.base)}` : `Card ${numberOf(i)}, ${hint.toLowerCase()}`;
+
+				// The word is dealt to the back only once the card has been played,
+				// so it can't be read before its timer starts.
+				const revealed = done || state === 'active' || card.found.length > 0 || (game.status === 'timeout' && game.failed === i);
+				c.word.textContent = revealed ? upper(card.base) : `Card ${numberOf(i)}`;
+
+				c.count.textContent = String(card.found.length);
+				c.found.replaceChildren(
+					...card.found.map((w) => {
+						const li = document.createElement('li');
+						li.textContent = w;
+						return li;
+					}),
+				);
+				const canType = state === 'active';
+				c.input.disabled = !canType;
+				c.submit.disabled = !canType;
+				c.form.hidden = done;
+				c.nextWrap.hidden = !(done && game.status === 'playing');
+
+				const note = feedback.get(i);
+				c.feedback.textContent = note?.text ?? '';
+				if (note) c.feedback.dataset.tone = note.tone;
+				else delete c.feedback.dataset.tone;
+			});
+
+			if (game.status === 'playing') {
+				notice.hidden = true;
+			} else {
+				notice.hidden = false;
+				const score = scoreOf(game);
+				if (game.status === 'complete') {
+					$('[data-notice-title]').textContent = `All ${countWord(CARD_COUNT)} cards complete`;
+					$('[data-notice-text]').textContent =
+						`Final score: ${score} points. ${score >= best ? 'That’s your personal best.' : `Personal best: ${best}.`}`;
+					restart.textContent = 'Play again';
+				} else {
+					const failed = game.failed === null ? null : game.cards[game.failed];
+					$('[data-notice-title]').textContent = 'Time’s up';
+					$('[data-notice-text]').textContent =
+						(failed
+							? `Card ${numberOf(game.failed!)} (${upper(failed.base)}) ran out of time at ${failed.found.length} of ${WORDS_NEEDED} words. `
+							: 'The card ran out of time. ') + `Final score: ${score} points.`;
+					restart.textContent = 'Start again';
+				}
+			}
+			renderTime();
+		}
+
+		function renderTime() {
+			const left = game.deadline === null ? null : game.deadline - Date.now();
+			const text = left === null ? null : formatCountdown(left);
+			const stat = $('[data-time]');
+			stat.textContent = text ?? (game.status === 'playing' ? 'Not started' : '—');
+			stat.toggleAttribute('data-low', left !== null && left <= 60_000);
+			cards.forEach((c, i) => {
+				const card = game.cards[i];
+				c.time.textContent =
+					game.active === i && text ? text : isDone(card) ? 'Done' : game.status === 'timeout' && game.failed === i ? '00:00' : formatCountdown(CARD_MS);
+				c.time.toggleAttribute('data-low', game.active === i && left !== null && left <= 60_000);
+			});
+		}
+
+		function setFlipped(index: number | null, focus = true) {
+			flipped = index;
+			render();
+			if (!focus) return;
+			if (index === null) return;
+			const c = cards[index];
+			if (!c.input.disabled) c.input.focus({ preventScroll: true });
+			else if (!c.nextWrap.hidden) c.next.focus({ preventScroll: true });
+			else c.unflip.focus({ preventScroll: true });
+		}
+
+		function flipBack(index: number) {
+			setFlipped(null, false);
+			cards[index].flip.focus({ preventScroll: true });
+		}
+
+		function tick() {
+			const next = applyTimeout(game);
+			if (next !== game) {
+				const failed = game.active;
+				setGame(next);
+				announce(`Time’s up on card ${numberOf(failed ?? 0)}. The game is over. Final score: ${scoreOf(game)} points.`);
+				if (failed !== null)
+					feedback.set(failed, { text: 'Time’s up. This card ran out of time.', tone: 'bad' });
+				render();
+				notice.focus();
+				return;
+			}
+			if (game.active !== null && game.deadline !== null) {
+				const left = game.deadline - Date.now();
+				if (left <= 60_000 && warned !== game.active) {
+					warned = game.active;
+					announce(`One minute left on card ${numberOf(game.active)}.`);
+				}
+			}
+			renderTime();
+		}
+
+		cards.forEach((c, i) => {
+			c.flip.addEventListener('click', () => {
+				const state = availability(game, i);
+				if (state !== 'open' && state !== 'active') return;
+				if (state === 'open') {
+					game = startCard(game, i);
+					saveGame(game);
+					warned = null;
+					announce(`Card ${numberOf(i)}: ${upper(game.cards[i].base)}. Your ${countWord(CARD_MS / 60000)} minutes have started.`);
+				}
+				setFlipped(i);
+			});
+
+			c.unflip.addEventListener('click', () => flipBack(i));
+			c.back.addEventListener('keydown', (event) => {
+				if (event.key === 'Escape') {
+					event.preventDefault();
+					flipBack(i);
+				}
+			});
+
+			c.next.addEventListener('click', () => {
+				setFlipped(null, false);
+				// Focus the next unfinished card, searching forward and wrapping.
+				for (let d = 1; d <= CARD_COUNT; d++) {
+					const j = (i + d) % CARD_COUNT;
+					if (availability(game, j) === 'open') return cards[j].flip.focus();
+				}
+				c.flip.focus();
+			});
+
+			c.form.addEventListener('submit', (event) => {
+				event.preventDefault();
+				const before = best;
+				const result = submitWords(game, i, c.input.value, dictionary);
+				if (result.game.status === 'timeout' && game.status === 'playing') {
+					// Time ran out before this submission arrived.
+					tick();
+					return;
+				}
+				const left = WORDS_NEEDED - result.game.cards[i].found.length;
+				const parts: string[] = [];
+				if (result.accepted.length === 1) parts.push(`“${result.accepted[0]}” accepted.`);
+				else if (result.accepted.length > 1) parts.push(`Accepted: ${result.accepted.join(', ')}.`);
+				parts.push(...result.rejected.map((r) => r.message));
+				if (result.cardComplete) {
+					best = recordScore(scoreOf(result.game));
+					const newBest = best > before;
+					parts.push(
+						result.gameComplete
+							? `Card complete! +${POINTS_PER_CARD} points. All ${countWord(CARD_COUNT)} cards done.`
+							: `Card complete! +${POINTS_PER_CARD} points. Choose your next card.`,
+					);
+					if (newBest) parts.push('New personal best!');
+				} else if (result.accepted.length) {
+					parts.push(`${left} to go.`);
+				}
+				feedback.set(i, {
+					text: parts.join(' '),
+					tone: result.rejected.length === 0 ? 'good' : result.accepted.length ? 'mixed' : 'bad',
+				});
+				// Keep anything that wasn't accepted, so it can be fixed.
+				c.input.value = result.rejected
+					.filter((r) => r.reason !== 'empty')
+					.map((r) => r.word)
+					.join(' ');
+				setGame(result.game);
+				if (result.gameComplete) {
+					announce(`All ${countWord(CARD_COUNT)} cards complete. Final score: ${scoreOf(game)} points.`);
+					notice.focus();
+				} else if (result.cardComplete) {
+					c.next.focus();
+				} else {
+					c.input.focus();
+				}
+			});
+		});
+
+		restart.addEventListener('click', () => {
+			feedback.clear();
+			warned = null;
+			flipped = null;
+			setGame(newGame(bank, game.cards.map((c) => c.base)));
+			announce(`New game. ${countWord(CARD_COUNT, true)} new words are on the cards.`);
+			cards[0].flip.focus();
+		});
+
+		// Another tab played: pick up its progress.
+		window.addEventListener('storage', (event) => {
+			if (event.key === null || STORAGE_KEYS.includes(event.key)) {
+				game = loadGame(bank, dictionary) ?? newGame(bank);
+				best = loadBest();
+				if (flipped !== null && availability(game, flipped) !== 'active' && !isDone(game.cards[flipped])) flipped = null;
+				render();
+			}
+		});
+		document.addEventListener('visibilitychange', () => {
+			if (!document.hidden) tick();
+		});
+
+		render();
+		window.setInterval(tick, 1000);
+	}
+</script>
+
+<style>
+	/* Stats: cells on solid --bg separated by 1px lines, like Easy Teasy's. */
+	.ws-stats {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1px;
+		margin: 0;
+		background: var(--line);
+		border-bottom: var(--border);
+	}
+
+	@media (min-width: 48rem) {
+		.ws-stats {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+	}
+
+	.stat {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		padding: var(--space-4) var(--space-6);
+		background: var(--bg);
+	}
+
+	@media (min-width: 48rem) {
+		.stat {
+			padding: var(--space-6) var(--space-10);
+		}
+	}
+
+	.stat-label {
+		color: var(--muted);
+	}
+
+	.stat-value {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: var(--text-base);
+		font-weight: 500;
+		line-height: var(--text-base-leading);
+		font-variant-numeric: tabular-nums;
+		color: var(--ink-strong);
+	}
+
+	@media (min-width: 48rem) {
+		.stat-value {
+			font-size: var(--text-lg);
+			line-height: var(--text-lg-leading);
+		}
+	}
+
+	.stat-value[data-low] {
+		color: var(--danger);
+	}
+
+	.stat-of {
+		color: var(--muted);
+	}
+
+	/* Game over or all done: a band like Easy Teasy's out-of-lives notice. */
+	.ws-notice {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-4) var(--space-8);
+		padding: var(--space-6);
+		border-bottom: var(--border);
+		background: var(--bg-sunken);
+	}
+
+	@media (min-width: 48rem) {
+		.ws-notice {
+			padding: var(--space-6) var(--space-10);
+		}
+	}
+
+	.notice-title {
+		font-family: var(--font-display);
+		font-size: var(--text-xl);
+		font-weight: 500;
+		color: var(--ink-strong);
+	}
+
+	.notice-text {
+		max-width: 44rem;
+		margin-top: var(--space-2);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	.ws-noscript {
+		padding: var(--space-6);
+		border-bottom: var(--border);
+		color: var(--muted);
+	}
+
+	/* Cards: one column, two from 40rem (three rows of two), three from 64rem
+	   (two rows of three). */
+	.ws-cards {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-6);
+		margin: 0;
+		padding: var(--space-8) var(--space-6) var(--space-10);
+		list-style: none;
+	}
+
+	@media (min-width: 40rem) {
+		.ws-cards {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	@media (min-width: 48rem) {
+		.ws-cards {
+			padding: var(--space-10);
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.ws-cards {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: var(--space-8);
+		}
+	}
+
+	.ws-cell {
+		display: flex;
+		justify-content: center;
+	}
+
+	/* The Principles card: 5:7, up to 26rem wide, lifts on hover and focus. */
+	.ws-card {
+		position: relative;
+		width: 100%;
+		max-width: 26rem;
+		container-type: inline-size;
+		perspective: 1600px;
+		transition: transform var(--duration-300) var(--ease-out);
+	}
+
+	@media (hover: hover) {
+		.ws-card:is([data-state='open'], [data-state='active']):not([data-flipped]):hover {
+			transform: translateY(calc(var(--space) * -1.5));
+		}
+
+		.ws-card:is([data-state='open'], [data-state='active']):not([data-flipped]):hover .ws-face {
+			border-color: var(--line-strong);
+			box-shadow: 0 var(--space-3) var(--space-8) rgb(0 0 0 / 0.22);
+		}
+	}
+
+	.ws-card:not([data-flipped]):has(.ws-flip:focus-visible) {
+		transform: translateY(calc(var(--space) * -1.5));
+	}
+
+	/* Both faces share one grid cell, so the card grows if the back needs more
+	   room than 5:7 gives it; the inner layer turns 180° to flip. With reduced
+	   motion the global rule makes the turn instant. */
+	.ws-inner {
+		display: grid;
+		aspect-ratio: 5 / 7;
+		transform-style: preserve-3d;
+		transition: transform var(--duration-500) var(--ease-in-out);
+	}
+
+	[data-flipped] .ws-inner {
+		transform: rotateY(180deg);
+	}
+
+	.ws-face {
+		--face-padding: var(--space-6);
+		isolation: isolate;
+		position: relative;
+		grid-area: 1 / 1;
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		padding: var(--face-padding);
+		border: var(--border);
+		background: var(--bg-raised);
+		color: var(--ink);
+		backface-visibility: hidden;
+		-webkit-backface-visibility: hidden;
+		transition:
+			box-shadow var(--duration-300) var(--ease-out),
+			border-color var(--duration-300) var(--ease-out);
+	}
+
+	@container (min-width: 22rem) {
+		.ws-face {
+			--face-padding: var(--space-8);
+		}
+	}
+
+	/* The Principles cards' quiet static texture. */
+	.ws-face::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		pointer-events: none;
+		background-color: var(--card-texture-color);
+		-webkit-mask: var(--card-texture-marks) 0 0 / var(--texture-tile) var(--texture-tile) repeat;
+		mask: var(--card-texture-marks) 0 0 / var(--texture-tile) var(--texture-tile) repeat;
+	}
+
+	.ws-badge {
+		padding: var(--space-1) var(--space-2);
+		background: var(--card-color);
+		color: var(--on-principle);
+		font-weight: 700;
+	}
+
+	/* Front: the number big and centered, the badge top right, the hint at the
+	   bottom; an invisible button covers the face. */
+	.ws-front {
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+	}
+
+	.ws-front .ws-badge {
+		position: absolute;
+		top: var(--face-padding);
+		right: var(--face-padding);
+	}
+
+	.ws-check {
+		position: absolute;
+		top: var(--face-padding);
+		left: var(--face-padding);
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 28px;
+		border: 1px solid var(--card-color);
+		color: var(--card-color);
+	}
+
+	.ws-number {
+		font-family: var(--font-display);
+		font-size: var(--text-7xl);
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: var(--tracking-display-2);
+		font-variant-numeric: tabular-nums;
+		color: var(--card-color);
+	}
+
+	.ws-solved {
+		margin-top: var(--space-4);
+		color: var(--card-color);
+	}
+
+	.ws-solved:empty {
+		display: none;
+	}
+
+	.ws-hint {
+		position: absolute;
+		right: var(--face-padding);
+		bottom: var(--face-padding);
+		left: var(--face-padding);
+		color: var(--muted);
+		text-align: center;
+	}
+
+	.ws-flip {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
+	}
+
+	.ws-flip[aria-disabled='true'] {
+		cursor: default;
+	}
+
+	.ws-flip:focus-visible {
+		outline-offset: calc(-1 * var(--focus-width));
+	}
+
+	/* Completed: the number fades a little; the check and word mark it. */
+	[data-state='done'] .ws-number {
+		opacity: 0.45;
+	}
+
+	[data-state='locked'] .ws-number,
+	[data-state='over'] .ws-number {
+		opacity: 0.3;
+	}
+
+	/* Back: timer and badge on top, then the word, the instruction, the entry
+	   form, feedback, the accepted words, and the way back. */
+	.ws-back {
+		gap: var(--space-4);
+		transform: rotateY(180deg);
+	}
+
+	.ws-back-top {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: var(--space-4);
+	}
+
+	.ws-timer {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+	}
+
+	.ws-timer-label {
+		color: var(--muted);
+	}
+
+	.ws-timer-value {
+		font-family: var(--font-display);
+		font-size: var(--text-3xl);
+		font-weight: 500;
+		line-height: 1;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink-strong);
+	}
+
+	.ws-timer-value[data-low] {
+		color: var(--danger);
+	}
+
+	.ws-word {
+		margin-top: var(--space-2);
+		font-size: var(--text-3xl);
+		font-weight: 500;
+		line-height: var(--leading-display-1);
+		letter-spacing: 0.04em;
+		color: var(--card-color);
+		overflow-wrap: anywhere;
+	}
+
+	@container (min-width: 22rem) {
+		.ws-word {
+			font-size: var(--text-4xl);
+		}
+	}
+
+	.ws-instruction {
+		font-size: var(--text-sm);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+
+	.ws-form {
+		display: grid;
+		gap: var(--space-3);
+	}
+
+	/* 16px text, so phones don't zoom in on focus. */
+	.ws-input {
+		width: 100%;
+		min-height: 48px;
+		padding: var(--space-3) var(--space-4);
+		border: var(--border-strong);
+		border-radius: 0;
+		background: var(--bg);
+		color: var(--ink-strong);
+		font: inherit;
+		font-size: var(--text-base);
+	}
+
+	.ws-input::placeholder {
+		color: var(--muted);
+		opacity: 1;
+	}
+
+	.ws-input:focus-visible {
+		border-color: var(--ink);
+		outline-offset: var(--focus-offset);
+	}
+
+	.ws-input:disabled {
+		background: var(--bg-sunken);
+		color: var(--faint);
+		cursor: not-allowed;
+	}
+
+	.ws-form-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+	}
+
+	.ws-progress {
+		color: var(--ink);
+	}
+
+	.ws-feedback {
+		padding-left: var(--space-3);
+		border-left: 2px solid var(--line-strong);
+		font-size: var(--text-sm);
+		line-height: var(--leading-relaxed);
+		color: var(--ink);
+	}
+
+	.ws-feedback:empty {
+		display: none;
+	}
+
+	.ws-feedback[data-tone='good'] {
+		border-left-color: var(--success);
+	}
+
+	.ws-feedback[data-tone='bad'] {
+		border-left-color: var(--danger);
+	}
+
+	.ws-feedback[data-tone='mixed'] {
+		border-left-color: var(--ink);
+	}
+
+	.ws-found {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.ws-found:empty {
+		display: none;
+	}
+
+	.ws-found :global(li) {
+		padding: 2px var(--space-2);
+		border: 1px solid var(--card-color);
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-leading);
+		color: var(--ink-strong);
+	}
+
+	.ws-back-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		margin-top: auto;
+		padding-top: var(--space-2);
+	}
+
+	.ws-unflip {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-height: 44px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--muted);
+		cursor: pointer;
+		transition: color var(--transition-default);
+	}
+
+	@media (hover: hover) {
+		.ws-unflip:hover {
+			color: var(--ink);
+		}
+	}
+
+	[hidden] {
+		display: none !important;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.ws-card,
+		.ws-inner,
+		.ws-face {
+			transition: none;
+		}
+	}
+</style>

@@ -1,0 +1,1177 @@
+---
+// Bible Rebus: progress stats, a start screen with the rules, then one rebus
+// at a time on the page: the clue (pictures, words, letters and symbols), a
+// prompt, a text answer, and a hint that unlocks Show answer and Skip.
+// Rules live in src/games/bible-rebus/engine.ts, answer checking in
+// answers.ts, pictures in icons.ts and puzzles in bank/. The bank is
+// validated here, at build time.
+import Button from '../Button.astro';
+import { bank } from '../../games/bible-rebus/bank';
+import { MIN_BANK } from '../../games/bible-rebus/engine';
+import { validateBank } from '../../games/bible-rebus/types';
+
+validateBank(bank, MIN_BANK);
+const total = bank.length;
+---
+
+<section class="rb" aria-label="Bible Rebus" data-rebus>
+	<dl class="rb-stats">
+		<div class="stat">
+			<dt class="label stat-label">Puzzle</dt>
+			<dd class="stat-value" data-stat-puzzle>—</dd>
+		</div>
+		<div class="stat">
+			<dt class="label stat-label">Solved this run</dt>
+			<dd class="stat-value" data-stat-solved>0</dd>
+		</div>
+		<div class="stat">
+			<dt class="label stat-label">Completed</dt>
+			<dd class="stat-value" data-stat-completed>0 / {total}</dd>
+		</div>
+	</dl>
+
+	<!-- Start screen -->
+	<div class="rb-panel" data-start>
+		<p class="label rb-kicker">Before you start</p>
+		<h2 class="rb-heading">How to play</h2>
+		<ol class="rb-list">
+			<li>Each puzzle combines pictures, words, letters or symbols.</li>
+			<li>Work out the Bible-related answer and type it in.</li>
+			<li>Use a hint if you need help. After a hint, you can show the answer or skip the puzzle.</li>
+			<li>Answers may be a Bible book, person, place, event or another Bible-related subject.</li>
+		</ol>
+		<p class="rb-text">
+			You get one answer per puzzle. Puzzles you solve are kept in this browser; the rest come back, shuffled, in your
+			next run.
+		</p>
+		<p class="rb-text rb-status" data-start-status>{total} puzzles to solve.</p>
+		<div class="rb-buttons">
+			<Button data-start-run disabled>Start</Button>
+			<span data-new-run-wrap hidden><Button variant="secondary" data-new-run>Start a new run</Button></span>
+		</div>
+	</div>
+
+	<noscript>
+		<p class="rb-noscript">Bible Rebus needs JavaScript to deal its puzzles. Turn it on to play.</p>
+	</noscript>
+
+	<!-- One puzzle at a time -->
+	<div class="rb-game" data-game hidden>
+		<div class="rb-stage">
+			<p class="label rb-meta" data-meta>Puzzle 01</p>
+			<div class="rb-board" role="img" data-board></div>
+			<p class="visually-hidden" id="rb-clue-text" data-clue-text></p>
+			<h2 class="rb-prompt" id="rb-prompt" data-prompt></h2>
+		</div>
+
+		<form class="rb-form" data-form novalidate>
+			<label class="label rb-label" for="rb-answer">Your answer</label>
+			<div class="rb-entry">
+				<input
+					class="rb-input"
+					id="rb-answer"
+					name="answer"
+					type="text"
+					autocomplete="off"
+					autocapitalize="off"
+					spellcheck="false"
+					maxlength="80"
+					aria-describedby="rb-clue-text rb-prompt rb-hint-text rb-error"
+					data-input
+				/>
+				<Button type="submit" data-submit>Submit</Button>
+			</div>
+			<p class="rb-error" id="rb-error" data-error hidden></p>
+			<div class="rb-hint" data-hint-box hidden>
+				<p class="label rb-hint-label">Hint</p>
+				<p class="rb-hint-text" id="rb-hint-text" data-hint-text></p>
+			</div>
+			<div class="rb-buttons" data-help>
+				<span data-hint-wrap><Button variant="secondary" data-hint>Hint</Button></span>
+				<span data-reveal-wrap hidden><Button variant="secondary" data-reveal>Show answer</Button></span>
+				<span data-skip-wrap hidden><Button variant="secondary" data-skip>Skip</Button></span>
+			</div>
+		</form>
+
+		<div class="rb-result" data-result tabindex="-1" hidden>
+			<p class="rb-result-title" data-result-title></p>
+			<p class="rb-result-answer" data-result-answer></p>
+			<p class="rb-result-explanation" data-result-explanation></p>
+			<div class="rb-buttons">
+				<Button data-next>Next puzzle</Button>
+			</div>
+		</div>
+	</div>
+
+	<!-- End of a run -->
+	<div class="rb-panel" data-end tabindex="-1" hidden>
+		<p class="label rb-kicker" data-end-kicker>Run complete</p>
+		<h2 class="rb-heading" data-end-title></h2>
+		<p class="rb-text" data-end-text></p>
+		<div class="rb-buttons">
+			<Button data-end-again>Start the next run</Button>
+			<Button href="/playground/" variant="secondary">Back to the Playground</Button>
+		</div>
+	</div>
+
+	<p class="visually-hidden" role="status" data-announce></p>
+</section>
+
+<script>
+	import { bank } from '../../games/bible-rebus/bank';
+	import {
+		allCompleted,
+		answer,
+		currentId,
+		loadProgress,
+		next,
+		reveal,
+		runOver,
+		saveProgress,
+		showHint,
+		startRun,
+		STORAGE_KEY,
+		type Progress,
+	} from '../../games/bible-rebus/engine';
+	import { iconSvg } from '../../games/bible-rebus/icons';
+	import { pickAccolade, pickEncouragement } from '../../games/bible-rebus/messages';
+	import { describePuzzle, pictureColors, type Clue, type Puzzle } from '../../games/bible-rebus/types';
+
+	const root = document.querySelector<HTMLElement>('[data-rebus]');
+	if (root) init(root);
+
+	function init(root: HTMLElement) {
+		const $ = <T extends Element = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+		const byId = new Map(bank.map((p) => [p.id, p]));
+		const total = bank.length;
+		const board = $('[data-board]');
+		const form = $<HTMLFormElement>('[data-form]');
+		const input = $<HTMLInputElement>('[data-input]');
+		const submit = $<HTMLButtonElement>('[data-submit]');
+		const errorEl = $('[data-error]');
+		const result = $('[data-result]');
+		const startButton = $<HTMLButtonElement>('[data-start-run]');
+
+		let progress: Progress = loadProgress(bank);
+		/** The feedback line for the current result, picked once so a re-render doesn't change it. */
+		let resultTitle = '';
+
+		const pad = (n: number) => String(n).padStart(2, '0');
+		const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+		function announce(message: string) {
+			const el = $('[data-announce]');
+			el.textContent = '';
+			window.setTimeout(() => (el.textContent = message), 50);
+		}
+
+		function commit(nextProgress: Progress) {
+			progress = nextProgress;
+			saveProgress(progress);
+		}
+
+		// ---------- Drawing a clue ----------
+
+		function make(tag: string, className: string, text?: string) {
+			const el = document.createElement(tag);
+			el.className = className;
+			if (text !== undefined) el.textContent = text;
+			return el;
+		}
+
+		/** Letters, with crossed-out letters and gaps. */
+		function letters(text: string, struck: number[] = [], missing: number[] = []) {
+			const word = make('span', 'rb-word');
+			if (text.length > 10) word.classList.add('rb-word--long');
+			[...text].forEach((ch, i) => {
+				if (missing.includes(i)) word.append(make('span', 'rb-gap'));
+				else if (struck.includes(i)) word.append(make('span', 'rb-struck', ch));
+				else word.append(ch);
+			});
+			return word;
+		}
+
+		function drawClue(clue: Clue, color: () => string): HTMLElement {
+			switch (clue.kind) {
+				case 'picture': {
+					const box = make('span', `rb-pic${clue.size ? ` rb-pic--${clue.size}` : ''}`);
+					const count = clue.count ?? 1;
+					if (count > 1) box.classList.add(count > 3 ? 'rb-pic--many' : 'rb-pic--few');
+					box.style.setProperty('--clue-color', `var(--principle-${clue.color ?? color()})`);
+					box.innerHTML = Array.from({ length: count }, () => iconSvg(clue.icon)).join('');
+					return box;
+				}
+				case 'text': {
+					const count = clue.count ?? 1;
+					const one = () => {
+						const word = letters(clue.text, clue.struck, clue.missing);
+						if (clue.tone) word.dataset.tone = clue.tone;
+						return word;
+					};
+					if (count === 1) return one();
+					const grid = make('span', 'rb-words');
+					for (let i = 0; i < count; i++) grid.append(one());
+					return grid;
+				}
+				case 'op':
+					return make('span', clue.op === 'vs' ? 'rb-op rb-op--word' : 'rb-op', clue.op);
+				case 'swap': {
+					const word = make('span', 'rb-word');
+					[...clue.text].forEach((ch, i) => {
+						if (i !== clue.at) return word.append(ch);
+						const swap = make('span', 'rb-swap');
+						swap.append(make('span', 'rb-swap-to', clue.to), make('span', 'rb-struck', ch));
+						word.append(swap);
+					});
+					return word;
+				}
+				case 'over': {
+					const stack = make('span', 'rb-over');
+					stack.append(drawClue(clue.top, color));
+					stack.append(clue.bottom === 'line' ? make('span', 'rb-line') : drawClue(clue.bottom, color));
+					if (clue.bottom !== 'line') stack.classList.add('rb-over--on');
+					return stack;
+				}
+				case 'frame': {
+					const frame = make('span', 'rb-frame');
+					frame.style.setProperty('--clue-color', `var(--principle-${color()})`);
+					const strip = (side: string, times: number) => make('span', `rb-frame-strip rb-frame-${side}`, Array(times).fill(clue.frame).join(' '));
+					frame.append(strip('top', 3), strip('left', 2), letters(clue.text), strip('right', 2), strip('bottom', 3));
+					return frame;
+				}
+				case 'within': {
+					const box = make('span', 'rb-within');
+					box.style.setProperty('--clue-color', `var(--principle-${color()})`);
+					box.innerHTML = iconSvg(clue.icon);
+					box.append(make('span', 'rb-within-text', clue.text));
+					return box;
+				}
+				case 'tumble': {
+					const word = make('span', 'rb-word rb-tumble');
+					[...clue.text].forEach((ch, i) => {
+						const letter = make('span', 'rb-tumble-letter', ch);
+						// Each letter tips further and drops lower than the one before, like a wall coming down.
+						const turns = [0, -5, 9, -14, 20, -28, 36, -44, 52];
+						letter.style.setProperty('--turn', `${turns[Math.min(i, turns.length - 1)]}deg`);
+						letter.style.setProperty('--drop', `${(i * i) / 30}em`);
+						word.append(letter);
+					});
+					return word;
+				}
+			}
+		}
+
+		function drawPuzzle(puzzle: Puzzle) {
+			// Pictures take the Principles colors in turn, starting at a different one for each puzzle.
+			let n = bank.indexOf(puzzle) % pictureColors.length;
+			const color = () => pictureColors[n++ % pictureColors.length];
+			board.replaceChildren(...puzzle.clues.map((clue) => drawClue(clue, color)));
+			// A clue that is a single picture gets the room to itself.
+			const only = puzzle.clues.length === 1 ? puzzle.clues[0] : null;
+			board.toggleAttribute('data-solo', only?.kind === 'picture' && (only.count ?? 1) === 1);
+			const description = describePuzzle(puzzle);
+			board.setAttribute('aria-label', `Rebus clue: ${description}`);
+			$('[data-clue-text]').textContent = `Clue: ${description}`;
+			$('[data-prompt]').textContent = puzzle.prompt;
+			board.toggleAttribute('data-enter', false);
+			void board.offsetWidth; // restart the entrance animation
+			board.toggleAttribute('data-enter', true);
+		}
+
+		// ---------- Screens ----------
+
+		function renderStats() {
+			const run = progress.run;
+			$('[data-stat-puzzle]').textContent = run && !runOver(run) ? `${run.index + 1} / ${run.order.length}` : '—';
+			$('[data-stat-solved]').textContent = String(run?.solved ?? 0);
+			$('[data-stat-completed]').textContent = `${progress.completed.length} / ${total}`;
+		}
+
+		function renderStart() {
+			const run = progress.run;
+			const done = progress.completed.length;
+			const status = $('[data-start-status]');
+			$('[data-new-run-wrap]').hidden = !run;
+			if (run) {
+				status.textContent = `Run in progress: puzzle ${run.index + 1} of ${run.order.length}. You’ve completed ${done} of ${total} puzzles.`;
+				startButton.textContent = 'Continue';
+			} else if (allCompleted(progress, bank)) {
+				status.textContent = `You’ve completed all ${total} puzzles. Start again to play them all in a new order.`;
+				startButton.textContent = 'Start a new shuffled run';
+			} else if (done > 0) {
+				status.textContent = `You’ve completed ${done} of ${total} puzzles. A new run brings back the other ${total - done}, shuffled.`;
+				startButton.textContent = 'Start';
+			} else {
+				status.textContent = `${total} puzzles to solve, in a new order every run.`;
+				startButton.textContent = 'Start';
+			}
+			startButton.disabled = false;
+		}
+
+		function show(screen: 'start' | 'game' | 'end') {
+			$('[data-start]').hidden = screen !== 'start';
+			$('[data-game]').hidden = screen !== 'game';
+			$('[data-end]').hidden = screen !== 'end';
+			renderStats();
+		}
+
+		/** The current puzzle, in whatever state the visitor left it. */
+		function renderPuzzle(fresh: boolean) {
+			const run = progress.run!;
+			const puzzle = byId.get(currentId(run))!;
+			if (fresh) {
+				drawPuzzle(puzzle);
+				input.value = run.outcome ? run.guess : '';
+			}
+			$('[data-meta]').textContent = `Puzzle ${pad(run.index + 1)} of ${pad(run.order.length)}`;
+			const answered = run.outcome !== null;
+			input.readOnly = answered;
+			input.removeAttribute('aria-invalid');
+			submit.disabled = answered;
+			errorEl.hidden = true;
+			$('[data-hint-box]').hidden = !run.hint;
+			$('[data-hint-text]').textContent = run.hint ? puzzle.hint : '';
+			$('[data-help]').hidden = answered;
+			$('[data-hint-wrap]').hidden = run.hint;
+			$('[data-reveal-wrap]').hidden = !run.hint;
+			$('[data-skip-wrap]').hidden = !run.hint;
+			result.hidden = !answered;
+			if (answered) {
+				if (!resultTitle) resultTitle = run.outcome === 'correct' ? pickAccolade() : pickEncouragement();
+				result.dataset.outcome = run.outcome!;
+				$('[data-result-title]').textContent = resultTitle;
+				$('[data-result-answer]').textContent =
+					run.outcome === 'correct'
+						? `Answer: ${puzzle.answer}.${run.close ? ` You typed “${run.guess}”, which is close enough.` : ''}`
+						: run.outcome === 'wrong'
+							? `You answered “${run.guess}”. The answer is ${puzzle.answer}.`
+							: `The answer is ${puzzle.answer}.`;
+				$('[data-result-explanation]').textContent = puzzle.explanation;
+				$('[data-next]').textContent = run.index + 1 >= run.order.length ? 'Finish the run' : 'Next puzzle';
+			}
+			renderStats();
+		}
+
+		function renderEnd() {
+			const run = progress.run!;
+			const done = progress.completed.length;
+			const left = total - done;
+			const finished = allCompleted(progress, bank);
+			$('[data-end-kicker]').textContent = finished ? 'Every puzzle solved' : 'Run complete';
+			$('[data-end-title]').textContent = finished
+				? `You’ve solved all ${total} puzzles. Well done!`
+				: `You solved ${run.solved} of ${run.order.length} this run.`;
+			$('[data-end-text]').textContent = finished
+				? 'Every rebus in the bank is complete. Start a new shuffled run to play them all again.'
+				: `You’ve completed ${done} of ${total}. The other ${plural(left, 'puzzle')} come back, shuffled, in your next run.`;
+			$('[data-end-again]').textContent = finished ? 'Start a new shuffled run' : 'Start the next run';
+			show('end');
+			$('[data-end]').focus();
+			announce(`${$('[data-end-title]').textContent} ${$('[data-end-text]').textContent}`);
+		}
+
+		/** Shows the current puzzle, or the end of the run. */
+		function goToCurrent(announceIt: boolean) {
+			const run = progress.run;
+			if (!run) {
+				renderStart();
+				return show('start');
+			}
+			if (runOver(run)) return renderEnd();
+			show('game');
+			resultTitle = '';
+			renderPuzzle(true);
+			if (run.outcome) result.focus({ preventScroll: true });
+			else input.focus({ preventScroll: true });
+			if (announceIt) {
+				const puzzle = byId.get(currentId(run))!;
+				announce(`Puzzle ${run.index + 1} of ${run.order.length}. ${describePuzzle(puzzle)} ${puzzle.prompt}`);
+			}
+		}
+
+		function begin(nextProgress: Progress) {
+			commit(nextProgress);
+			goToCurrent(true);
+			root.scrollIntoView({ block: 'start' });
+		}
+
+		// ---------- Events ----------
+
+		startButton.addEventListener('click', () => {
+			if (progress.run) {
+				goToCurrent(true);
+				root.scrollIntoView({ block: 'start' });
+			} else begin(startRun(progress, bank));
+		});
+		$('[data-new-run]').addEventListener('click', () => begin(startRun({ ...progress, run: null }, bank)));
+		$('[data-end-again]').addEventListener('click', () => begin(startRun({ ...progress, run: null }, bank)));
+
+		form.addEventListener('submit', (event) => {
+			event.preventDefault();
+			const run = progress.run;
+			if (!run || run.outcome) return;
+			if (!input.value.trim()) {
+				errorEl.textContent = 'Type an answer first.';
+				errorEl.hidden = false;
+				input.setAttribute('aria-invalid', 'true');
+				input.focus();
+				return;
+			}
+			const puzzle = byId.get(currentId(run))!;
+			commit(answer(progress, puzzle, input.value));
+			resultTitle = '';
+			renderPuzzle(false);
+			result.focus();
+			announce(`${resultTitle} ${$('[data-result-answer]').textContent}`);
+		});
+
+		input.addEventListener('input', () => {
+			if (errorEl.hidden) return;
+			errorEl.hidden = true;
+			input.removeAttribute('aria-invalid');
+		});
+
+		$('[data-hint]').addEventListener('click', () => {
+			commit(showHint(progress));
+			renderPuzzle(false);
+			input.focus();
+			announce(`Hint: ${$('[data-hint-text]').textContent} You can now show the answer or skip this puzzle.`);
+		});
+
+		$('[data-reveal]').addEventListener('click', () => {
+			commit(reveal(progress));
+			resultTitle = '';
+			renderPuzzle(false);
+			result.focus();
+			announce(`${resultTitle} ${$('[data-result-answer]').textContent}`);
+		});
+
+		const advance = () => {
+			commit(next(progress));
+			goToCurrent(true);
+		};
+		$('[data-skip]').addEventListener('click', advance);
+		$('[data-next]').addEventListener('click', advance);
+
+		// Another tab changed the progress: pick it up when this one is next shown.
+		window.addEventListener('storage', (event) => {
+			if (event.key !== null && event.key !== STORAGE_KEY) return;
+			progress = loadProgress(bank);
+			if ($('[data-start]').hidden === false || !progress.run) {
+				renderStart();
+				show('start');
+			}
+		});
+
+		renderStart();
+		renderStats();
+	}
+</script>
+
+<style>
+	/* Starting or continuing scrolls the game up to sit under the sticky site header. */
+	.rb {
+		scroll-margin-top: calc(var(--nav-height) + 1px);
+	}
+
+	/* Stats: cells on solid --bg separated by 1px lines, like Easy Teasy and Cluez. */
+	.rb-stats {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 1px;
+		margin: 0;
+		background: var(--line);
+		border-bottom: var(--border);
+	}
+
+	.stat {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		min-width: 0;
+		padding: var(--space-4);
+		background: var(--bg);
+	}
+
+	@media (min-width: 48rem) {
+		.stat {
+			padding: var(--space-6) var(--space-10);
+		}
+	}
+
+	.stat-label {
+		color: var(--muted);
+	}
+
+	.stat-value {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: var(--text-base);
+		font-weight: 500;
+		line-height: var(--text-base-leading);
+		font-variant-numeric: tabular-nums;
+		color: var(--ink-strong);
+	}
+
+	@media (min-width: 48rem) {
+		.stat-value {
+			font-size: var(--text-lg);
+			line-height: var(--text-lg-leading);
+		}
+	}
+
+	/* Start and end panels: kicker, heading, rules, status, buttons. */
+	.rb-panel {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+		padding: var(--space-8) var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.rb-panel {
+			padding: var(--space-10);
+		}
+	}
+
+	.rb-panel:focus {
+		outline: none;
+	}
+
+	.rb-kicker {
+		color: var(--accent-ink);
+	}
+
+	.rb-heading {
+		font-family: var(--font-display);
+		font-size: var(--text-2xl);
+		font-weight: 500;
+		line-height: var(--leading-display-1);
+		letter-spacing: var(--tracking-display-1);
+		color: var(--ink-strong);
+		text-wrap: balance;
+	}
+
+	@media (min-width: 48rem) {
+		.rb-heading {
+			font-size: var(--text-3xl);
+		}
+	}
+
+	.rb-list {
+		display: grid;
+		gap: var(--space-2);
+		max-width: 44rem;
+		margin: 0;
+		padding-left: 1.5em;
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	.rb-list li::marker {
+		font-family: var(--font-mono);
+		font-size: var(--text-sm);
+		color: var(--ink);
+	}
+
+	.rb-text {
+		max-width: 44rem;
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	.rb-status {
+		color: var(--ink);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.rb-buttons {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
+	}
+
+	.rb-buttons > span {
+		display: contents;
+	}
+
+	.rb-panel .rb-buttons {
+		margin-top: var(--space-2);
+	}
+
+	.rb-noscript {
+		padding: var(--space-6);
+		border-top: var(--border);
+		color: var(--muted);
+	}
+
+	/* ---------- The puzzle ---------- */
+	.rb-stage {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-4);
+		padding: var(--space-6);
+		border-bottom: var(--border);
+	}
+
+	@media (min-width: 48rem) {
+		.rb-stage {
+			gap: var(--space-6);
+			padding: var(--space-8) var(--space-10) var(--space-10);
+		}
+	}
+
+	.rb-meta {
+		align-self: flex-start;
+		color: var(--muted);
+	}
+
+	/* The clue: elements in a row that wraps, centred on a raised panel. */
+	.rb-board {
+		--clue-color: var(--ink-strong);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-4) var(--space-6);
+		width: 100%;
+		max-width: 60rem;
+		min-height: 13rem;
+		padding: var(--space-8) var(--space-4);
+		border: var(--border);
+		background: var(--bg-raised);
+		color: var(--ink-strong);
+	}
+
+	@media (min-width: 48rem) {
+		.rb-board {
+			min-height: 17rem;
+			gap: var(--space-6) var(--space-10);
+			padding: var(--space-10) var(--space-8);
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.rb-board[data-enter] > :global(*) {
+			animation: rb-in 360ms var(--ease-out) both;
+		}
+
+		.rb-board[data-enter] > :global(*:nth-child(2)) {
+			animation-delay: 60ms;
+		}
+
+		.rb-board[data-enter] > :global(*:nth-child(3)) {
+			animation-delay: 120ms;
+		}
+
+		.rb-board[data-enter] > :global(*:nth-child(n + 4)) {
+			animation-delay: 180ms;
+		}
+	}
+
+	@keyframes rb-in {
+		from {
+			opacity: 0;
+			transform: translateY(6px);
+		}
+	}
+
+	/* Script-built clue elements need :global. */
+	.rb-board :global(.rb-word) {
+		display: inline-flex;
+		align-items: baseline;
+		font-family: var(--font-display);
+		font-size: var(--text-4xl);
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: 0.04em;
+		white-space: pre;
+		color: var(--ink-strong);
+	}
+
+	@media (min-width: 48rem) {
+		.rb-board :global(.rb-word) {
+			font-size: var(--text-6xl);
+		}
+	}
+
+	.rb-board :global(.rb-word--long) {
+		font-size: var(--text-xl);
+		white-space: normal;
+		text-align: center;
+	}
+
+	@media (min-width: 48rem) {
+		.rb-board :global(.rb-word--long) {
+			font-size: var(--text-3xl);
+		}
+	}
+
+	.rb-board :global(.rb-word[data-tone='red']) {
+		color: var(--danger);
+		font-size: 6rem;
+	}
+
+	/* Crossed-out letters: faded, with a --danger line through them. */
+	.rb-board :global(.rb-struck) {
+		color: var(--muted);
+		text-decoration: line-through;
+		text-decoration-color: var(--danger);
+		text-decoration-thickness: 0.09em;
+	}
+
+	/* A missing letter: a dashed gap where it should be. */
+	.rb-board :global(.rb-gap) {
+		display: inline-block;
+		width: 0.62em;
+		height: 0.75em;
+		margin-inline: 0.06em;
+		border-bottom: 0.08em dashed var(--line-strong);
+	}
+
+	/* Repeated words, in a grid. */
+	.rb-board :global(.rb-words) {
+		display: grid;
+		grid-template-columns: repeat(3, auto);
+		gap: var(--space-2) var(--space-4);
+	}
+
+	@media (min-width: 40rem) {
+		.rb-board :global(.rb-words) {
+			grid-template-columns: repeat(4, auto);
+		}
+	}
+
+	.rb-board :global(.rb-words .rb-word) {
+		font-size: var(--text-lg);
+		letter-spacing: 0.08em;
+	}
+
+	@media (min-width: 48rem) {
+		.rb-board :global(.rb-words .rb-word) {
+			font-size: var(--text-2xl);
+		}
+	}
+
+	.rb-board :global(.rb-op) {
+		font-family: var(--font-mono);
+		font-size: var(--text-3xl);
+		line-height: 1;
+		color: var(--muted);
+	}
+
+	@media (min-width: 48rem) {
+		.rb-board :global(.rb-op) {
+			font-size: var(--text-5xl);
+		}
+	}
+
+	.rb-board :global(.rb-op--word) {
+		font-size: var(--text-lg);
+		letter-spacing: 0.15em;
+		text-transform: uppercase;
+	}
+
+	/* Pictures take their element's --clue-color, a Principles color. */
+	.rb-board :global(.rb-pic) {
+		display: inline-flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--space-2);
+		max-width: 22rem;
+		color: var(--clue-color);
+	}
+
+	.rb-board :global(.rb-svg) {
+		width: 4.5rem;
+		height: 4.5rem;
+	}
+
+	@media (min-width: 48rem) {
+		.rb-board :global(.rb-svg) {
+			width: 6.5rem;
+			height: 6.5rem;
+		}
+	}
+
+	.rb-board :global(.rb-pic--few .rb-svg) {
+		width: 3.75rem;
+		height: 3.75rem;
+	}
+
+	.rb-board :global(.rb-pic--many .rb-svg) {
+		width: 2.75rem;
+		height: 2.75rem;
+	}
+
+	@media (min-width: 48rem) {
+		.rb-board :global(.rb-pic--few .rb-svg) {
+			width: 5rem;
+			height: 5rem;
+		}
+
+		.rb-board :global(.rb-pic--many .rb-svg) {
+			width: 3.75rem;
+			height: 3.75rem;
+		}
+	}
+
+	.rb-board[data-solo] :global(.rb-svg) {
+		width: 8rem;
+		height: 8rem;
+	}
+
+	@media (min-width: 48rem) {
+		.rb-board[data-solo] :global(.rb-svg) {
+			width: 11rem;
+			height: 11rem;
+		}
+	}
+
+	.rb-board :global(.rb-pic--small .rb-svg) {
+		width: 2.25rem;
+		height: 2.25rem;
+	}
+
+	.rb-board :global(.rb-pic--large .rb-svg) {
+		width: 8rem;
+		height: 8rem;
+	}
+
+	@media (min-width: 48rem) {
+		.rb-board :global(.rb-pic--small .rb-svg) {
+			width: 3rem;
+			height: 3rem;
+		}
+
+		.rb-board :global(.rb-pic--large .rb-svg) {
+			width: 12rem;
+			height: 12rem;
+		}
+	}
+
+	/* A changed letter: the new one written small above the crossed-out one. */
+	.rb-board :global(.rb-swap) {
+		position: relative;
+		display: inline-block;
+	}
+
+	.rb-board :global(.rb-swap-to) {
+		position: absolute;
+		bottom: 100%;
+		left: 50%;
+		margin-bottom: 0.08em;
+		font-size: 0.55em;
+		line-height: 1;
+		color: var(--accent-ink);
+		transform: translateX(-50%);
+	}
+
+	.rb-board :global(.rb-word:has(.rb-swap)) {
+		padding-top: 0.6em;
+	}
+
+	/* One element above another, or above a line. */
+	.rb-board :global(.rb-over) {
+		display: inline-flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-2);
+	}
+
+	.rb-board :global(.rb-over--on) {
+		gap: 0;
+	}
+
+	.rb-board :global(.rb-over--on > .rb-word) {
+		position: relative;
+		z-index: 1;
+		margin-bottom: -0.3em;
+		font-size: var(--text-2xl);
+	}
+
+	@media (min-width: 48rem) {
+		.rb-board :global(.rb-over--on > .rb-word) {
+			font-size: var(--text-4xl);
+		}
+	}
+
+	.rb-board :global(.rb-over--on .rb-svg) {
+		width: 9rem;
+		height: 9rem;
+	}
+
+	@media (min-width: 48rem) {
+		.rb-board :global(.rb-over--on .rb-svg) {
+			width: 13rem;
+			height: 13rem;
+		}
+	}
+
+	.rb-board :global(.rb-line) {
+		display: block;
+		width: 110%;
+		height: 0.3rem;
+		background: var(--ink-strong);
+	}
+
+	/* A word framed by another word on all four sides. */
+	.rb-board :global(.rb-frame) {
+		display: inline-grid;
+		grid-template-areas: 'top top top' 'left middle right' 'bottom bottom bottom';
+		align-items: center;
+		justify-items: center;
+		gap: var(--space-2);
+		padding: var(--space-3);
+		border: 2px solid var(--clue-color);
+	}
+
+	.rb-board :global(.rb-frame > .rb-word) {
+		grid-area: middle;
+		padding: var(--space-3) var(--space-2);
+		font-size: var(--text-3xl);
+	}
+
+	@media (min-width: 48rem) {
+		.rb-board :global(.rb-frame > .rb-word) {
+			font-size: var(--text-5xl);
+		}
+	}
+
+	.rb-board :global(.rb-frame-strip) {
+		font-family: var(--font-mono);
+		font-size: var(--text-sm);
+		font-weight: 500;
+		letter-spacing: 0.2em;
+		white-space: nowrap;
+		color: var(--clue-color);
+	}
+
+	.rb-board :global(.rb-frame-top) {
+		grid-area: top;
+	}
+
+	.rb-board :global(.rb-frame-bottom) {
+		grid-area: bottom;
+	}
+
+	.rb-board :global(.rb-frame-left) {
+		grid-area: left;
+		writing-mode: vertical-rl;
+		transform: rotate(180deg);
+	}
+
+	.rb-board :global(.rb-frame-right) {
+		grid-area: right;
+		writing-mode: vertical-rl;
+	}
+
+	/* Text inside a picture. */
+	.rb-board :global(.rb-within) {
+		position: relative;
+		display: inline-block;
+		color: var(--clue-color);
+	}
+
+	.rb-board :global(.rb-within .rb-svg) {
+		width: 15rem;
+		height: 15rem;
+	}
+
+	@media (min-width: 48rem) {
+		.rb-board :global(.rb-within .rb-svg) {
+			width: 20rem;
+			height: 20rem;
+		}
+	}
+
+	.rb-board :global(.rb-within-text) {
+		position: absolute;
+		top: 56%;
+		left: 50%;
+		font-family: var(--font-display);
+		font-size: var(--text-xl);
+		font-weight: 500;
+		letter-spacing: 0.06em;
+		color: var(--ink-strong);
+		transform: translate(-50%, -50%);
+	}
+
+	@media (min-width: 48rem) {
+		.rb-board :global(.rb-within-text) {
+			font-size: var(--text-3xl);
+		}
+	}
+
+	/* Letters that tip and drop further along the word. */
+	.rb-board :global(.rb-tumble) {
+		padding-bottom: 0.9em;
+	}
+
+	.rb-board :global(.rb-tumble-letter) {
+		display: inline-block;
+		transform: translateY(var(--drop)) rotate(var(--turn));
+	}
+
+	.rb-prompt {
+		font-family: var(--font-display);
+		font-size: var(--text-xl);
+		font-weight: 500;
+		line-height: var(--leading-display-1);
+		text-align: center;
+		color: var(--accent-ink);
+	}
+
+	@media (min-width: 48rem) {
+		.rb-prompt {
+			font-size: var(--text-2xl);
+		}
+	}
+
+	/* ---------- Answering ---------- */
+	.rb-form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		width: 100%;
+		max-width: 40rem;
+		margin-inline: auto;
+		padding: var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.rb-form {
+			padding: var(--space-8) var(--space-10) var(--space-6);
+		}
+	}
+
+	.rb-label {
+		color: var(--muted);
+	}
+
+	.rb-entry {
+		display: flex;
+		gap: var(--space-3);
+	}
+
+	/* The same field as the contact form: sunken, rising on focus. */
+	.rb-input {
+		flex: 1;
+		min-width: 0;
+		min-height: var(--button-height);
+		margin: 0;
+		padding: var(--space-3) var(--space-4);
+		border: var(--border-strong);
+		border-radius: var(--radius);
+		background: var(--bg-sunken);
+		color: var(--ink);
+		font: inherit;
+		font-size: var(--text-base);
+		line-height: var(--text-base-leading);
+		transition:
+			background-color var(--transition-default),
+			border-color var(--transition-default),
+			box-shadow var(--transition-default);
+	}
+
+	.rb-input:focus {
+		border-color: var(--ink);
+		background: var(--bg);
+		box-shadow: 0 var(--space-2) var(--space-6) rgb(0 0 0 / 0.14);
+		outline: var(--focus-width) solid var(--focus-color);
+		outline-offset: var(--focus-offset);
+	}
+
+	.rb-input[aria-invalid='true'] {
+		border-color: var(--danger);
+	}
+
+	.rb-input:read-only {
+		color: var(--muted);
+	}
+
+	.rb-error {
+		font-size: var(--text-sm);
+		color: var(--danger);
+	}
+
+	.rb-hint {
+		padding: var(--space-3) var(--space-4);
+		border-left: 2px solid var(--accent-ink);
+		background: var(--bg-sunken);
+	}
+
+	.rb-hint-label {
+		color: var(--accent-ink);
+	}
+
+	.rb-hint-text {
+		margin-top: var(--space-1);
+		line-height: var(--leading-relaxed);
+		color: var(--ink);
+	}
+
+	/* ---------- Feedback ---------- */
+	.rb-result {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		width: calc(100% - 2 * var(--space-6));
+		max-width: 40rem;
+		margin: 0 auto var(--space-8);
+		padding: var(--space-4) var(--space-6);
+		border-left: 2px solid var(--line-strong);
+		background: var(--bg-sunken);
+	}
+
+	.rb-result[data-outcome='correct'] {
+		border-left-color: var(--success);
+	}
+
+	.rb-result[data-outcome='wrong'] {
+		border-left-color: var(--danger);
+	}
+
+	.rb-result:focus-visible {
+		outline-offset: var(--focus-offset);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.rb-result:not([hidden]) {
+			animation: rb-in 240ms var(--ease-out) both;
+		}
+	}
+
+	.rb-result-title {
+		font-family: var(--font-display);
+		font-size: var(--text-lg);
+		font-weight: 500;
+		color: var(--ink-strong);
+	}
+
+	.rb-result-answer {
+		color: var(--ink);
+	}
+
+	.rb-result-explanation {
+		font-size: var(--text-sm);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	.rb-result .rb-buttons {
+		margin-top: var(--space-2);
+	}
+
+	[hidden] {
+		display: none !important;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.rb-input {
+			transition: none;
+		}
+	}
+</style>

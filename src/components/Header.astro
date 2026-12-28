@@ -1,13 +1,19 @@
 ---
 import Button from './Button.astro';
 import ContactModal from './ContactModal.astro';
+import { gameHref, games } from '../data/games';
 
 const isHome = Astro.url.pathname === '/';
 const isResume = Astro.url.pathname.startsWith('/resume');
+const isPlayground = Astro.url.pathname.startsWith('/playground');
+// On a game's page, the Playground is the current section and the game the current page.
+const playgroundCurrent = /^\/playground\/?$/.test(Astro.url.pathname) ? 'page' : isPlayground ? 'true' : undefined;
 const workLinks = [
 	{ href: '/#case-studies', label: 'Case studies' },
 	{ href: '/#live-projects', label: 'Live projects' },
 ];
+const playgroundLinks = games.map((game) => ({ href: gameHref(game), label: game.title }));
+const isCurrent = (href: string) => Astro.url.pathname.replace(/\/?$/, '/') === href;
 const aboutLinks = [
 	{ href: '/#background', label: 'Background' },
 	{ href: '/#approach', label: 'Approach' },
@@ -90,10 +96,37 @@ const aboutLinks = [
 							<span class="nav-chip">My CV</span>
 						</a>
 					</li>
-					<li class="nav-cell nav-cell-divided">
-						<a class="nav-item label" href="/#playground">
-							<span class="nav-chip">The Playground</span>
-						</a>
+					<!-- The Playground: a split item like Get to know me. The label opens the
+					     Playground page; the chevron lists the games. -->
+					<li class="nav-cell nav-cell-divided" data-dropdown>
+						<div class="nav-item nav-split label">
+							<span class="nav-chip nav-chip-split">
+								<a class="nav-split-link" href="/playground/" aria-current={playgroundCurrent}>
+									The Playground
+								</a>
+								<button
+									type="button"
+									class="nav-split-toggle"
+									aria-expanded="false"
+									aria-controls="playground-menu"
+									aria-label="Playground games"
+									data-dropdown-trigger
+								>
+									<svg class="chevron" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+										<path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+									</svg>
+								</button>
+							</span>
+						</div>
+						<ul class="dropdown dropdown-end" id="playground-menu" hidden data-dropdown-menu>
+							{playgroundLinks.map((link) => (
+								<li>
+									<a class="dropdown-item label" href={link.href} aria-current={isCurrent(link.href) ? 'page' : undefined}>
+										{link.label}
+									</a>
+								</li>
+							))}
+						</ul>
 					</li>
 				</ul>
 			</nav>
@@ -168,7 +201,16 @@ const aboutLinks = [
 				<a class="mobile-item label" href="/resume/" aria-current={isResume ? 'page' : undefined}>My CV</a>
 			</li>
 			<li>
-				<a class="mobile-item label" href="/#playground">The Playground</a>
+				<a class="mobile-item label" href="/playground/" aria-current={playgroundCurrent}>The Playground</a>
+				<ul aria-label="Playground games">
+					{playgroundLinks.map((link) => (
+						<li>
+							<a class="mobile-item mobile-sub label" href={link.href} aria-current={isCurrent(link.href) ? 'page' : undefined}>
+								{link.label}
+							</a>
+						</li>
+					))}
+				</ul>
 			</li>
 		</ul>
 		<div class="mobile-cta">
@@ -608,8 +650,15 @@ const aboutLinks = [
 		color: var(--invert-fg);
 	}
 
-	.nav-item[aria-current='page'] {
+	.nav-item[aria-current='page'],
+	.nav-split:has([aria-current]) {
 		color: var(--ink);
+	}
+
+	/* The Playground's split chip: the current-page underline on its label. */
+	.nav-split-link[aria-current] {
+		text-decoration: underline 2px currentColor;
+		text-underline-offset: 0.45em;
 	}
 
 	/* Current page: a thicker underline with a little space below the text. */
@@ -660,6 +709,12 @@ const aboutLinks = [
 		background: var(--bg);
 	}
 
+	/* The last item's menu lines up with its right edge. */
+	.dropdown-end {
+		right: -1px;
+		left: auto;
+	}
+
 	.dropdown[hidden] {
 		display: none;
 	}
@@ -676,6 +731,10 @@ const aboutLinks = [
 		transition:
 			background-color var(--duration-invert) linear,
 			color var(--duration-invert) linear;
+	}
+
+	.dropdown-item[aria-current] {
+		color: var(--ink);
 	}
 
 	.dropdown-item:focus-visible {
@@ -865,7 +924,7 @@ const aboutLinks = [
 		text-decoration: none;
 	}
 
-	.mobile-item[aria-current='page'] {
+	.mobile-item[aria-current] {
 		color: var(--ink);
 	}
 

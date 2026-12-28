@@ -1,0 +1,2298 @@
+---
+// Scrabool: a start screen with short rules, then the match. A match in
+// progress is saved in localStorage and pauses whenever the visitor leaves
+// (another tab, another page, closing the window); coming back offers
+// Resume game or Start new game.
+//
+// The match
+// fills the window under the site header, and the whole board is sized to
+// fit what's left beside or between the panels, so it never scrolls. On
+// desktop the board and rack sit on the left and the side panel (turn,
+// timer, scores, bag, the latest play with its definitions, the computer's
+// hidden rack and the bonus legend) on the right. Rules live in
+// src/games/scrabool/ (board.ts, match.ts, computer.ts, tiles.ts). The word
+// list and definitions (dictionary/) are checked at build time and served
+// beside the page; the list is never shown.
+import Button from '../Button.astro';
+import { BONUSES, CENTER, SIZE, bonusNames, cellName, type Bonus } from '../../games/scrabool/board';
+import { TURN_MS } from '../../games/scrabool/match';
+import { buildLexicon } from '../../games/scrabool/dictionary';
+import { formatCountdown } from '../../games/shared/storage';
+
+const dataUrl = '/playground/scrabool/';
+// Fails the build if the dictionary has a problem.
+const { stats } = buildLexicon();
+const wordCount = stats.valid.toLocaleString('en-GB');
+const credit = `Words: the <abbr title="Enhanced North American Benchmark Lexicon">ENABLE</abbr> word list (public domain). Definitions: <a href="${dataUrl}WORDNET-LICENSE.txt">WordNet 3.1</a>, © 2011 Princeton University.`;
+
+const describe = (i: number) => {
+	const bonus = BONUSES[i];
+	return `${cellName(i)}${bonus ? `, ${bonusNames[bonus].toLowerCase()}` : ''}${i === CENTER ? ', centre star' : ''}, empty`;
+};
+const rows = Array.from({ length: SIZE }, (_, r) => Array.from({ length: SIZE }, (_, c) => r * SIZE + c));
+const legend: Bonus[] = ['DL', 'TL', 'DW', 'TW'];
+---
+
+<section class="sc" aria-label="Scrabool" data-sc data-words-url={`${dataUrl}words.txt`} data-definitions-url={`${dataUrl}definitions/`}>
+	<!-- Start screen -->
+	<div class="sc-start" data-start>
+		<div class="sc-start-copy">
+			<p class="label sc-kicker">Before you start</p>
+			<h2 class="sc-heading">How a match works</h2>
+			<ol class="sc-list">
+				<li>You and the computer each get seven tiles. A coin toss decides who starts.</li>
+				<li>The first word crosses the centre star; later words join tiles already on the board.</li>
+				<li>
+					Every word has to be a real English word, checked against a list of {wordCount} words. After each play, the side
+					panel shows the latest play: who made it, every word it formed, the points, and a short definition of each word.
+				</li>
+				<li>Each turn has two minutes; the computer spends 20 to 50 seconds of its own thinking. Using all seven tiles at once adds 50 points.</li>
+				<li>The match ends when the bag runs out and someone plays their last tile, or when both players pass twice in a row.</li>
+			</ol>
+			<p class="sc-text">
+				Tap a rack tile, then a square. Tap a placed tile to move it or take it back. With a keyboard, type letters on
+				the board and press Enter to submit.
+			</p>
+			<div class="sc-start-actions">
+				<Button data-start-match disabled>Start match</Button>
+				<p class="label sc-muted" data-load-status role="status">Loading the word list…</p>
+			</div>
+		</div>
+		<div class="sc-start-side">
+			<p class="label sc-kicker">Bonus squares</p>
+			<ul class="sc-legend" role="list">
+				{
+					legend.map((bonus) => (
+						<li class="sc-legend-item">
+							<span class="sc-swatch" data-bonus={bonus} aria-hidden="true">
+								{bonus}
+							</span>
+							{bonusNames[bonus]}
+						</li>
+					))
+				}
+				<li class="sc-legend-item">
+					<span class="sc-swatch" data-bonus="DW" aria-hidden="true">★</span>
+					Centre: double word, and the first word crosses it
+				</li>
+			</ul>
+			<p class="sc-credit" set:html={credit} />
+		</div>
+	</div>
+
+	<noscript>
+		<p class="sc-noscript">Scrabool needs JavaScript for the computer to play. Turn it on to play.</p>
+	</noscript>
+
+	<!-- The match -->
+	<div class="sc-game" data-game hidden>
+		<div class="sc-main">
+			<div class="sc-board-area">
+				<div class="sc-board-frame">
+					<div class="sc-board-size">
+						<div class="sc-board" role="grid" aria-label="Board, 15 by 15. Columns A to O, rows 1 to 15." data-board>
+							{
+								rows.map((row) => (
+									<div class="sc-row" role="row">
+										{row.map((i) => (
+											<div
+												class="sc-cell"
+												role="gridcell"
+												tabindex={i === CENTER ? 0 : -1}
+												data-cell={i}
+												data-bonus={BONUSES[i] ?? undefined}
+												data-center={i === CENTER ? '' : undefined}
+												aria-label={describe(i)}
+											>
+												{BONUSES[i] && (
+													<span class="sc-cell-bonus" aria-hidden="true">
+														{i === CENTER ? '★' : BONUSES[i]}
+													</span>
+												)}
+											</div>
+										))}
+									</div>
+								))
+							}
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- Stays at the bottom of the window while the board scrolls. -->
+			<div class="sc-rack-area" data-rack-area>
+				<div class="sc-rack-head">
+					<p class="label sc-kicker" id="sc-rack-label">Your rack</p>
+					<p class="label sc-muted" data-rack-hint>Choose a tile, then a square</p>
+				</div>
+				<div class="sc-rack" role="group" aria-labelledby="sc-rack-label" data-rack>
+					{
+						Array.from({ length: 7 }, (_, slot) => (
+							<button class="sc-slot" type="button" data-slot={slot} aria-pressed="false" aria-label="Empty slot" disabled />
+						))
+					}
+				</div>
+				<p class="sc-preview" data-play-preview>Place tiles to see the words and score here.</p>
+				<div class="sc-controls" data-controls>
+					<Button data-submit disabled>Submit</Button>
+					<Button variant="secondary" data-recall disabled>Recall</Button>
+					<Button variant="secondary" data-shuffle disabled>Shuffle</Button>
+					<Button variant="secondary" data-exchange disabled>Exchange</Button>
+					<Button variant="secondary" data-pass disabled>Pass</Button>
+				</div>
+				<div class="sc-controls" data-exchange-controls hidden>
+					<Button data-exchange-confirm disabled>Exchange 0 tiles</Button>
+					<Button variant="secondary" data-exchange-cancel>Cancel</Button>
+				</div>
+			</div>
+		</div>
+
+		<!-- Stays beside the board on desktop. -->
+		<aside class="sc-side" aria-label="Match information">
+			<div class="sc-status" data-status>
+				<div class="sc-turn" data-turn-box>
+					<p class="label sc-kicker sc-turn-kicker" data-turn-kicker>Turn 1</p>
+					<p class="sc-turn-title" data-turn-title>Your turn</p>
+					<p class="sc-thinking" data-thinking hidden>
+						Thinking<span class="sc-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
+					</p>
+					<div class="sc-timer">
+						<span class="label sc-timer-label" id="sc-timer-label">Time left</span>
+						<!-- role=timer isn't announced on its own, so the seconds don't flood screen readers. -->
+						<span class="sc-timer-value" role="timer" aria-labelledby="sc-timer-label" data-timer>
+							{formatCountdown(TURN_MS)}
+						</span>
+					</div>
+					<div class="sc-timer-meter" aria-hidden="true"><span data-timer-meter></span></div>
+				</div>
+				<!-- Shown when the visitor comes back to a saved match, or returns to this tab. -->
+				<div class="sc-over sc-paused" data-paused tabindex="-1" hidden>
+					<p class="label sc-kicker">Paused</p>
+					<p class="sc-turn-title">Your match is saved</p>
+					<p class="sc-text" data-paused-text></p>
+					<div class="sc-over-actions">
+						<Button data-resume>Resume game</Button>
+						<Button variant="secondary" data-restart>Start new game</Button>
+					</div>
+				</div>
+				<div class="sc-over" data-over tabindex="-1" hidden>
+					<p class="label sc-kicker" data-over-kicker>Match over</p>
+					<p class="sc-turn-title" data-over-title>You won</p>
+					<p class="sc-text sc-over-performance" data-over-performance></p>
+					<p class="sc-text" data-over-text></p>
+					<div class="sc-over-actions">
+						<Button data-new-match>New match</Button>
+						<Button href="/playground/" variant="secondary">Back to the Playground</Button>
+					</div>
+				</div>
+				<dl class="sc-scores">
+					<div class="sc-score" data-score-box="you">
+						<dt class="label">You</dt>
+						<dd data-score="you">0</dd>
+					</div>
+					<div class="sc-score" data-score-box="computer">
+						<dt class="label">Computer</dt>
+						<dd data-score="computer">0</dd>
+					</div>
+					<div class="sc-score sc-score--bag">
+						<dt class="label"><span class="sc-bag-long">In the bag</span><span class="sc-bag-short" aria-hidden="true">Bag</span></dt>
+						<dd data-bag>86</dd>
+					</div>
+				</dl>
+				<p class="sc-notice" data-notice hidden></p>
+			</div>
+
+			<div class="sc-info">
+				<div class="sc-lastplay" data-lastplay hidden>
+					<p class="label sc-kicker">Latest play</p>
+					<p class="sc-lastplay-title" data-lastplay-title></p>
+					<ul class="sc-lastplay-words" role="list" data-lastplay-words></ul>
+				</div>
+				<div class="sc-fact">
+					<p class="label sc-muted">Computer’s rack</p>
+					<span class="sc-hidden-rack" data-computer-rack aria-hidden="true"></span>
+					<span class="visually-hidden" data-computer-count>7 tiles, hidden</span>
+				</div>
+				<div class="sc-legend-box">
+					<p class="label sc-kicker">Bonus squares</p>
+					<ul class="sc-legend" role="list">
+						{
+							legend.map((bonus) => (
+								<li class="sc-legend-item">
+									<span class="sc-swatch" data-bonus={bonus} aria-hidden="true">
+										{bonus}
+									</span>
+									{bonusNames[bonus]}
+								</li>
+							))
+						}
+						<li class="sc-legend-item">
+							<span class="sc-swatch sc-swatch--last" aria-hidden="true">A</span>
+							The latest play’s tiles
+						</li>
+					</ul>
+				</div>
+				<p class="sc-credit" set:html={credit} />
+			</div>
+		</aside>
+	</div>
+
+	<dialog class="sc-picker" aria-labelledby="sc-picker-title" data-picker>
+		<form method="dialog" class="sc-picker-form">
+			<p class="sc-picker-title" id="sc-picker-title">Choose a letter for the blank</p>
+			<div class="sc-picker-letters">
+				{
+					'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((letter) => (
+						<button class="sc-picker-letter" type="submit" value={letter}>
+							{letter}
+						</button>
+					))
+				}
+			</div>
+			<Button type="submit" variant="secondary" data-picker-cancel>Cancel</Button>
+		</form>
+	</dialog>
+
+	<p class="visually-hidden" role="status" data-announce></p>
+</section>
+
+<script>
+	import { BONUSES, CENTER, CELLS, SIZE, bonusNames, cellName, checkPlay, colOf, rowOf, type Placement } from '../../games/scrabool/board';
+	import { decide, findMoves, thinkingDelay, thinkingTime, THINK_MAX_MS, type ComputerWords } from '../../games/scrabool/computer';
+	import { parseDefinitions, sentence, type DefinitionRow } from '../../games/scrabool/definitions';
+	import { Match, TURN_MS, type SavedMatch, type TurnRecord } from '../../games/scrabool/match';
+	import { matchResult } from '../../games/scrabool/messages';
+	import { isBlank, type Tile } from '../../games/scrabool/tiles';
+	import { Trie } from '../../games/scrabool/trie';
+	import { formatCountdown, readJSON, removeKey, shuffle, writeJSON } from '../../games/shared/storage';
+
+	const root = document.querySelector<HTMLElement>('[data-sc]');
+	if (root) init(root);
+
+	function init(root: HTMLElement) {
+		const $ = <T extends Element = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+		// Filled in once the word list has loaded (see "Loading" below).
+		let words: ReadonlySet<string> = new Set();
+		let computerWords: ComputerWords | null = null;
+		const cells = [...root.querySelectorAll<HTMLElement>('[data-cell]')];
+		const slots = [...root.querySelectorAll<HTMLButtonElement>('[data-slot]')];
+		const announcer = $('[data-announce]');
+		const picker = $<HTMLDialogElement>('[data-picker]');
+		const startButton = $<HTMLButtonElement>('[data-start-match]');
+		const submit = $<HTMLButtonElement>('[data-submit]');
+		const recall = $<HTMLButtonElement>('[data-recall]');
+		const shuffleButton = $<HTMLButtonElement>('[data-shuffle]');
+		const exchangeButton = $<HTMLButtonElement>('[data-exchange]');
+		const passButton = $<HTMLButtonElement>('[data-pass]');
+		const exchangeConfirm = $<HTMLButtonElement>('[data-exchange-confirm]');
+		const preview = $('[data-play-preview]');
+		const timerEl = $('[data-timer]');
+		const meter = $('[data-timer-meter]');
+		const notice = $('[data-notice]');
+		const game = $('[data-game]');
+		let lastPlay: Extract<TurnRecord, { kind: 'play' }> | null = null;
+
+		// ---------- Definitions ----------
+		// Each letter's file is fetched the first time a word starting with it
+		// is played. A word may be a form of another (CATS: CAT), defined there.
+
+		type Definition = { pos: string; text: string; formOf: string | null };
+		const letterFiles = new Map<string, Promise<Map<string, DefinitionRow>>>();
+		const definitions = new Map<string, Definition | null | 'error'>();
+
+		function definitionFile(letter: string) {
+			let file = letterFiles.get(letter);
+			if (!file) {
+				file = fetch(`${root.dataset.definitionsUrl}${letter}.tsv`).then((r) => {
+					if (!r.ok) throw new Error(`HTTP ${r.status}`);
+					return r.text().then(parseDefinitions);
+				});
+				// A failed fetch can be tried again on a later play.
+				file.catch(() => letterFiles.delete(letter));
+				letterFiles.set(letter, file);
+			}
+			return file;
+		}
+
+		async function define(word: string): Promise<Definition | null> {
+			const key = word.toLowerCase();
+			const row = (await definitionFile(key[0])).get(key);
+			if (!row) return null;
+			if (row.text) return { pos: row.pos, text: row.text, formOf: row.base === row.word ? null : row.base };
+			const base = (await definitionFile(row.base[0])).get(row.base);
+			return base?.text ? { pos: row.pos, text: base.text, formOf: row.base } : null;
+		}
+
+		function lookUp(list: string[]) {
+			for (const word of list) {
+				if (definitions.has(word) && definitions.get(word) !== 'error') continue;
+				definitions.delete(word);
+				define(word)
+					.then((d) => definitions.set(word, d))
+					.catch(() => definitions.set(word, 'error'))
+					.finally(() => {
+						if (lastPlay?.words.includes(word)) renderLastPlay();
+					});
+			}
+		}
+
+		// Below 64rem the board gets the height the window leaves between the
+		// status and the rack (but no more than its width, and at least 16rem),
+		// so the whole board and both panels fit together. From 64rem the CSS
+		// grid does this on its own.
+		const statusBox = $('[data-status]');
+		const rackBox = $('[data-rack-area]');
+		const boardArea = $('.sc-board-area');
+		const stacked = window.matchMedia('(max-width: 63.99rem)');
+		function fitBoard() {
+			if (game.hidden || !stacked.matches) return;
+			const top = parseFloat(getComputedStyle(game).scrollMarginTop) || 0;
+			const room = window.innerHeight - top - statusBox.offsetHeight - rackBox.offsetHeight;
+			const size = Math.round(Math.max(256, Math.min(room, boardArea.clientWidth)));
+			if (game.style.getPropertyValue('--board-h') !== `${size}px`) game.style.setProperty('--board-h', `${size}px`);
+		}
+		const panels = new ResizeObserver(fitBoard);
+		panels.observe(statusBox);
+		panels.observe(rackBox);
+		window.addEventListener('resize', fitBoard);
+		stacked.addEventListener('change', fitBoard);
+
+		// When the page has scrolled and the status and rack are pinned over it,
+		// scroll a focused square out from under them.
+		function keepClear(cell: HTMLElement) {
+			if (getComputedStyle(statusBox).position !== 'sticky') return;
+			const gap = 8;
+			const box = cell.getBoundingClientRect();
+			const top = statusBox.getBoundingClientRect().bottom;
+			const bottom = getComputedStyle(rackBox).position === 'sticky' ? rackBox.getBoundingClientRect().top : window.innerHeight;
+			if (box.top < top) window.scrollBy(0, box.top - top - gap);
+			else if (box.bottom > bottom) window.scrollBy(0, box.bottom - bottom + gap);
+		}
+
+		/** The latest play, either player's: who played, every word it made and its points, then each word's score and definition. */
+		function renderLastPlay() {
+			const box = $('[data-lastplay]');
+			if (!lastPlay) {
+				box.hidden = true;
+				return;
+			}
+			box.hidden = false;
+			$('[data-lastplay-title]').textContent =
+				`${lastPlay.player === 'you' ? 'You' : 'The computer'} played ${lastPlay.words.join(', ')} for ${points(lastPlay.score)}${lastPlay.bingo ? ', with all seven tiles (+50)' : ''}`;
+			$('[data-lastplay-words]').replaceChildren(
+				...lastPlay.words.map((word, n) => {
+					const item = document.createElement('li');
+					item.className = 'sc-lastplay-word';
+					const head = document.createElement('p');
+					head.className = 'sc-lastplay-head';
+					const name = document.createElement('span');
+					name.className = 'sc-lastplay-name';
+					name.textContent = word;
+					const score = document.createElement('span');
+					score.className = 'sc-lastplay-score';
+					score.textContent = points(lastPlay!.wordScores[n]);
+					head.append(name, score);
+					item.append(head);
+					const def = definitions.get(word);
+					const text = document.createElement('p');
+					text.className = 'sc-lastplay-def';
+					if (def === undefined) {
+						text.textContent = 'Looking up the definition…';
+						text.dataset.state = 'loading';
+					} else if (def === 'error') {
+						text.textContent = 'The definition didn’t load.';
+						text.dataset.state = 'none';
+					} else if (def === null) {
+						// A valid word that the dictionary doesn't define.
+						text.textContent = 'Definition unavailable.';
+						text.dataset.state = 'none';
+					} else {
+						const pos = document.createElement('span');
+						pos.className = 'sc-lastplay-pos';
+						pos.textContent = def.formOf ? `${def.pos}, a form of ${def.formOf.toUpperCase()}` : def.pos;
+						text.append(pos, ' ', sentence(def.text));
+					}
+					item.append(text);
+					return item;
+				}),
+			);
+		}
+
+		let match: Match | null = null;
+		let rackOrder: Tile[] = [];
+		const pending = new Map<number, { tile: Tile; letter: string }>();
+		let selected: { kind: 'rack'; id: number } | { kind: 'board'; index: number } | null = null;
+		let exchangeMode = false;
+		const exchangeSel = new Set<number>();
+		let focusCell = CENTER;
+		let typingDir: 'across' | 'down' = 'across';
+		let deadline = 0;
+		let warned = false;
+		let computerTimer = 0;
+		/** The computer's thinking time still to run when it's paused, and when it's due to move while it isn't. */
+		let thinkLeft = 0;
+		let computerDue = 0;
+		let noticeTimer = 0;
+		let lastCells: number[] = [];
+		let turnNumber = 0;
+		let rejection = '';
+		// Paused: the clock is stopped (remaining holds what's left of the turn),
+		// the visitor can't play, and the computer won't move.
+		let paused = false;
+		let remaining = TURN_MS;
+		let lastSaved = 0;
+
+		const say = (message: string) => {
+			// Clear first so the same message is announced again.
+			announcer.textContent = '';
+			window.setTimeout(() => (announcer.textContent = message), 50);
+		};
+		const points = (n: number) => `${n} ${Math.abs(n) === 1 ? 'point' : 'points'}`;
+		const tileName = (t: Tile) => (isBlank(t) ? 'Blank tile, 0 points' : `${t.letter}, ${points(t.value)}`);
+		const yourTurn = () => match !== null && !match.over && !paused && match.turn === 'you';
+		const timeLeft = () => (paused ? remaining : Math.max(0, deadline - Date.now()));
+		const pendingIds = () => new Set([...pending.values()].map((p) => p.tile.id));
+		const placements = (): Placement[] => [...pending].map(([index, p]) => ({ index, tile: p.tile, letter: p.letter }));
+
+		function showNotice(message: string) {
+			notice.textContent = message;
+			notice.hidden = false;
+			window.clearTimeout(noticeTimer);
+			noticeTimer = window.setTimeout(() => (notice.hidden = true), 6000);
+		}
+
+		/** Keeps the visitor's own order for tiles still on the rack; new tiles go at the end. */
+		function syncRack() {
+			if (!match) return;
+			const ids = new Set(match.racks.you.map((t) => t.id));
+			const kept = rackOrder.filter((t) => ids.has(t.id));
+			const keptIds = new Set(kept.map((t) => t.id));
+			rackOrder = [...kept, ...match.racks.you.filter((t) => !keptIds.has(t.id))];
+		}
+
+		// ---------- Rendering ----------
+
+		function renderTile(host: HTMLElement, letter: string, value: number | null) {
+			let tile = host.querySelector<HTMLElement>(':scope > .sc-tile');
+			if (letter === '') {
+				tile?.remove();
+				return;
+			}
+			if (!tile) {
+				tile = document.createElement('span');
+				tile.className = 'sc-tile';
+				tile.setAttribute('aria-hidden', 'true');
+				tile.innerHTML = '<span class="sc-letter"></span><span class="sc-value"></span>';
+				host.append(tile);
+			}
+			tile.querySelector('.sc-letter')!.textContent = letter;
+			tile.querySelector('.sc-value')!.textContent = value === null ? '' : String(value);
+		}
+
+		function render() {
+			if (!match) return;
+			const check = pending.size ? checkPlay(match.board, placements(), words) : null;
+			const wordCells = new Map<number, 'ok' | 'bad'>();
+			for (const w of check?.words ?? []) {
+				for (const i of w.cells) if (wordCells.get(i) !== 'bad') wordCells.set(i, w.valid ? 'ok' : 'bad');
+			}
+
+			cells.forEach((cell, i) => {
+				const placed = match!.board[i];
+				const mine = pending.get(i);
+				const bonus = BONUSES[i];
+				if (placed) renderTile(cell, placed.letter, placed.tile.value);
+				else if (mine) renderTile(cell, mine.letter, mine.tile.value);
+				else renderTile(cell, '', null);
+				cell.dataset.state = placed ? 'tile' : mine ? 'pending' : '';
+				cell.toggleAttribute('data-blank', Boolean((placed && isBlank(placed.tile)) || (mine && isBlank(mine.tile))));
+				cell.toggleAttribute('data-selected', selected?.kind === 'board' && selected.index === i);
+				cell.toggleAttribute('data-last', lastCells.includes(i));
+				if (wordCells.has(i)) cell.dataset.preview = wordCells.get(i);
+				else delete cell.dataset.preview;
+				cell.tabIndex = i === focusCell ? 0 : -1;
+				const where = `${cellName(i)}${bonus && !placed ? `, ${bonusNames[bonus].toLowerCase()}` : ''}${i === CENTER && !placed ? ', centre star' : ''}`;
+				const what = placed
+					? `${placed.letter}${isBlank(placed.tile) ? ' (blank)' : ''}, ${points(placed.tile.value)}${lastCells.includes(i) ? ', latest play' : ''}`
+					: mine
+						? `${mine.letter}${isBlank(mine.tile) ? ' (blank)' : ''}, your unsubmitted tile${selected?.kind === 'board' && selected.index === i ? ', picked up' : ''}`
+						: 'empty';
+				cell.setAttribute('aria-label', `${where}, ${what}`);
+			});
+
+			// Rack
+			const used = pendingIds();
+			slots.forEach((slot, n) => {
+				const tile = rackOrder[n];
+				const onBoard = tile ? used.has(tile.id) : false;
+				const show = Boolean(tile) && !onBoard;
+				// A blank shows an empty face (a space keeps the tile) with 0 points.
+				if (show) renderTile(slot, isBlank(tile) ? ' ' : tile.letter, tile.value);
+				else renderTile(slot, '', null);
+				slot.dataset.state = show ? 'tile' : 'empty';
+				slot.toggleAttribute('data-blank', Boolean(show && isBlank(tile)));
+				const isSelected = show && ((exchangeMode && exchangeSel.has(tile.id)) || (!exchangeMode && selected?.kind === 'rack' && selected.id === tile.id));
+				slot.setAttribute('aria-pressed', String(Boolean(isSelected)));
+				slot.disabled = !yourTurn() || (!show && !(selected?.kind === 'board'));
+				slot.setAttribute(
+					'aria-label',
+					show
+						? `${tileName(tile)}${exchangeMode ? (exchangeSel.has(tile.id) ? ', chosen to exchange' : '') : ''}`
+						: onBoard
+							? 'Empty slot: tile on the board'
+							: 'Empty slot',
+				);
+			});
+
+			// Scores, bag, computer rack, turn
+			$('[data-score="you"]').textContent = String(match.scores.you);
+			$('[data-score="computer"]').textContent = String(match.scores.computer);
+			root.querySelectorAll<HTMLElement>('[data-score-box]').forEach((box) =>
+				box.toggleAttribute('data-active', !match!.over && box.dataset.scoreBox === match!.turn),
+			);
+			$('[data-bag]').textContent = String(match.bag.length);
+			const hidden = match.racks.computer.length;
+			$('[data-computer-rack]').replaceChildren(
+				...Array.from({ length: hidden }, () => Object.assign(document.createElement('span'), { className: 'sc-back' })),
+			);
+			$('[data-computer-count]').textContent = `${hidden} ${hidden === 1 ? 'tile' : 'tiles'}, hidden`;
+
+			const you = yourTurn();
+			$('[data-turn-box]').dataset.player = match.over ? '' : match.turn;
+			$('[data-turn-kicker]').textContent = `Turn ${turnNumber}`;
+			$('[data-turn-title]').textContent = match.turn === 'you' ? 'Your turn' : 'Computer’s turn';
+			$('[data-thinking]').hidden = match.over || paused || match.turn !== 'computer';
+			$('[data-turn-box]').hidden = match.over || paused;
+			$('[data-over]').hidden = !match.over;
+			$('[data-paused]').hidden = match.over || !paused;
+			$('[data-paused-text]').textContent = `The clock is stopped with ${formatCountdown(remaining)} left on ${match.turn === 'you' ? 'your turn' : 'the computer’s turn'}${match.turn === 'computer' ? ', and the computer won’t move until you resume' : ''}.`;
+			// Live: a turn is running (not ended, not paused). The compact, pinned status needs it.
+			game.toggleAttribute('data-live', !match.over && !paused);
+
+			// Controls
+			submit.disabled = !you || pending.size === 0;
+			recall.disabled = !you || pending.size === 0;
+			shuffleButton.disabled = !you;
+			exchangeButton.disabled = !you || !match.canExchange(1);
+			passButton.disabled = !you;
+			$('[data-controls]').hidden = exchangeMode;
+			$('[data-exchange-controls]').hidden = !exchangeMode;
+			exchangeConfirm.disabled = exchangeSel.size === 0 || !match.canExchange(exchangeSel.size);
+			exchangeConfirm.textContent = `Exchange ${exchangeSel.size} ${exchangeSel.size === 1 ? 'tile' : 'tiles'}`;
+			$('[data-rack-hint]').textContent = exchangeMode
+				? `Choose tiles to swap (${match.bag.length} in the bag)`
+				: you
+					? 'Choose a tile, then a square'
+					: 'Wait for your turn';
+
+			// Preview of the play
+			preview.dataset.state = '';
+			if (rejection) {
+				preview.textContent = rejection;
+				preview.dataset.state = 'bad';
+			} else if (!check) {
+				preview.textContent = you ? 'Place tiles to see the words and score here.' : '';
+			} else if (check.ok) {
+				preview.dataset.state = 'ok';
+				preview.textContent = `${check.words.map((w) => `${w.word} ${w.score}`).join(' · ')}${check.bingo ? ' · all seven tiles +50' : ''} = ${points(check.score)}`;
+			} else {
+				preview.dataset.state = 'bad';
+				preview.textContent = check.reason;
+			}
+			renderTimer();
+			save();
+		}
+
+		function renderTimer() {
+			if (!match || match.over) return;
+			const left = timeLeft();
+			const text = formatCountdown(left);
+			if (timerEl.textContent !== text) timerEl.textContent = text;
+			const low = left <= 30_000;
+			timerEl.toggleAttribute('data-low', low);
+			meter.toggleAttribute('data-low', low);
+			meter.style.transform = `scaleX(${left / TURN_MS})`;
+		}
+
+		/** A turn in words, for notices and announcements. */
+		function describe(record: TurnRecord) {
+			const who = record.player === 'you' ? 'You' : 'Computer';
+			let text = '';
+			if (record.kind === 'play') text = `${who} played ${record.words.join(', ')} for ${points(record.score)}${record.bingo ? ', with all seven tiles' : ''}.`;
+			else if (record.kind === 'exchange') text = `${who} exchanged ${record.count} ${record.count === 1 ? 'tile' : 'tiles'}.`;
+			else if (record.kind === 'pass') text = `${who} passed.`;
+			else text = record.player === 'you' ? 'Time ran out: your turn was skipped.' : 'Time ran out: the computer’s turn was skipped.';
+			return text;
+		}
+
+		// ---------- Saving, pausing and resuming ----------
+		// A match in progress is saved after every change (and every few seconds
+		// for the clock): the board, bag, racks, scores and turn (Match.save),
+		// the time left on the turn, the visitor's rack order and unsubmitted
+		// tiles, the latest play and its highlight, the turn number, and how much
+		// of the computer's thinking time is left. A finished match is removed.
+
+		const SAVE_KEY = 'playground.scrabool.match.v1';
+		interface Saved {
+			match: SavedMatch;
+			remaining: number;
+			rackOrder: number[];
+			pending: [number, number, string][];
+			lastCells: number[];
+			lastPlay: Extract<TurnRecord, { kind: 'play' }> | null;
+			turnNumber: number;
+			/** The computer's thinking time still to run (ms), on its turn. */
+			thinkLeft: number;
+		}
+
+		function save() {
+			if (!match || match.over) return;
+			lastSaved = Date.now();
+			const saved: Saved = {
+				match: match.save(),
+				remaining: timeLeft(),
+				rackOrder: rackOrder.map((t) => t.id),
+				pending: [...pending].map(([index, p]) => [index, p.tile.id, p.letter]),
+				lastCells,
+				lastPlay,
+				turnNumber,
+				thinkLeft: match.turn === 'computer' ? (paused ? thinkLeft : Math.max(0, computerDue - Date.now())) : 0,
+			};
+			writeJSON('local', SAVE_KEY, saved);
+		}
+
+		/** Restores a saved match, paused. False (and the save removed) if there's none or it doesn't add up. */
+		function restore(): boolean {
+			const saved = readJSON<Saved>('local', SAVE_KEY);
+			const restored = saved ? Match.restore(saved.match, words) : null;
+			if (!saved || !restored) {
+				removeKey('local', SAVE_KEY);
+				return false;
+			}
+			match = restored;
+			const rack = new Map(match.racks.you.map((t) => [t.id, t]));
+			const ordered = (Array.isArray(saved.rackOrder) ? saved.rackOrder : []).map((id) => rack.get(id)).filter((t): t is Tile => Boolean(t));
+			rackOrder = ordered.length === rack.size && new Set(ordered).size === rack.size ? ordered : [...match.racks.you];
+			pending.clear();
+			for (const [index, id, letter] of Array.isArray(saved.pending) ? saved.pending : []) {
+				const tile = rack.get(id);
+				const free = Number.isInteger(index) && index >= 0 && index < CELLS && !match.board[index] && !pending.has(index);
+				if (tile && free && /^[A-Z]$/.test(letter) && (isBlank(tile) || tile.letter === letter) && ![...pending.values()].some((p) => p.tile.id === id)) {
+					pending.set(index, { tile, letter });
+				}
+			}
+			lastCells = Array.isArray(saved.lastCells) ? saved.lastCells.filter((i) => Number.isInteger(i) && match!.board[i]) : [];
+			const lp = saved.lastPlay;
+			lastPlay = lp && lp.kind === 'play' && Array.isArray(lp.words) && Array.isArray(lp.wordScores) ? lp : null;
+			if (lastPlay) lookUp(lastPlay.words);
+			renderLastPlay();
+			turnNumber = Number.isInteger(saved.turnNumber) && saved.turnNumber > 0 ? saved.turnNumber : 1;
+			remaining = Math.min(TURN_MS, Math.max(0, Number(saved.remaining) || 0));
+			deadline = Date.now() + remaining;
+			// The computer carries on with the thinking time it had left (a new one if the save has none).
+			const think = Number(saved.thinkLeft);
+			thinkLeft = Number.isFinite(think) && think >= 0 ? Math.min(THINK_MAX_MS, think) : thinkingTime();
+			selected = null;
+			exchangeMode = false;
+			exchangeSel.clear();
+			rejection = '';
+			warned = remaining <= 30_000;
+			paused = true;
+			render();
+			return true;
+		}
+
+		/** Stops the clock and the computer, and saves. Shown as "Paused" until Resume game. */
+		function pause() {
+			if (!match || match.over || paused) return;
+			remaining = timeLeft();
+			if (match.turn === 'computer') thinkLeft = Math.max(0, computerDue - Date.now());
+			paused = true;
+			window.clearTimeout(computerTimer);
+			if (picker.open) picker.close('');
+			exchangeMode = false;
+			exchangeSel.clear();
+			selected = null;
+			render();
+		}
+
+		function resume() {
+			if (!match || match.over || !paused) return;
+			paused = false;
+			deadline = Date.now() + remaining;
+			render();
+			game.scrollIntoView({ block: 'start' });
+			say(`Match resumed. ${match.turn === 'you' ? 'Your turn' : 'Computer’s turn'}, ${formatCountdown(remaining)} left.`);
+			if (match.turn === 'computer') scheduleComputer();
+			else (slots.find((s) => !s.disabled) ?? cells[focusCell]).focus();
+		}
+
+		// ---------- Turn flow ----------
+
+		/**
+		 * The computer moves when its thinking time (20–50 s, shown as
+		 * "Thinking...") has run, while its turn clock keeps running; sooner if
+		 * the clock is nearly out, so it always moves in time.
+		 */
+		function scheduleComputer() {
+			window.clearTimeout(computerTimer);
+			const wait = thinkingDelay(thinkLeft, deadline - Date.now());
+			computerDue = Date.now() + wait;
+			computerTimer = window.setTimeout(computerTurn, wait);
+		}
+
+		function startTurn() {
+			if (!match || match.over) return;
+			turnNumber++;
+			deadline = Date.now() + TURN_MS;
+			warned = false;
+			selected = null;
+			rejection = '';
+			if (match.turn === 'computer') thinkLeft = thinkingTime();
+			render();
+			if (match.turn === 'computer') scheduleComputer();
+		}
+
+		function afterTurn(record: TurnRecord) {
+			const text = describe(record);
+			// The latest play stays highlighted until the next play (passes and exchanges keep it).
+			if (record.kind === 'play') lastCells = record.cells;
+			if (record.kind === 'play') {
+				lastPlay = record;
+				lookUp(record.words);
+				renderLastPlay();
+			}
+			pending.clear();
+			selected = null;
+			exchangeMode = false;
+			exchangeSel.clear();
+			rejection = '';
+			syncRack();
+			// Every play, the computer's other moves, and skipped turns get a notice.
+			if (record.kind === 'timeout' || record.kind === 'play' || record.player === 'computer') showNotice(text);
+			if (match!.over) {
+				finish(text);
+				return;
+			}
+			say(`${text} ${match!.turn === 'you' ? 'Your turn.' : 'Computer’s turn.'}`);
+			startTurn();
+			if (match!.turn === 'you' && !root.contains(document.activeElement)) slots[0]?.focus();
+		}
+
+		function computerTurn() {
+			if (!match || match.over || paused || match.turn !== 'computer') return;
+			// Search time is capped well inside the turn's two minutes.
+			const budget = Math.max(0, Math.min(1500, deadline - Date.now() - 1000));
+			const moves = findMoves(match.board, match.racks.computer, computerWords!, budget);
+			if (Date.now() >= deadline) {
+				afterTurn(match.pass('timeout'));
+				return;
+			}
+			const choice = decide(moves, match.racks.computer, match.bag.length, match.exchangesInRow.computer);
+			if (choice.kind === 'play') afterTurn(match.play(choice.move.placements));
+			else if (choice.kind === 'exchange') afterTurn(match.exchange(choice.tiles));
+			else afterTurn(match.pass());
+		}
+
+		function timeOut() {
+			if (!match || match.over || paused) return;
+			window.clearTimeout(computerTimer);
+			if (picker.open) picker.close('');
+			const who = match.turn;
+			afterTurn(match.pass('timeout'));
+			if (who === 'you') say('Time’s up. Your turn was skipped. Computer’s turn.');
+		}
+
+		function finish(lastText: string) {
+			const m = match!;
+			const e = m.ending!;
+			removeKey('local', SAVE_KEY);
+			const result = matchResult(m.scores, e, m.history);
+			const why =
+				e.reason === 'out'
+					? `${e.wentOut === 'you' ? 'You' : 'The computer'} used the last tile with the bag empty.`
+					: 'Both players passed twice in a row.';
+			const left = `Tiles left on the racks were taken off: you ${e.leftover.you ? `−${e.leftover.you}` : '0'}, the computer ${e.leftover.computer ? `−${e.leftover.computer}` : '0'}${e.wentOut ? `, and added to ${e.wentOut === 'you' ? 'your' : 'the computer’s'} score` : ''}.`;
+			const signed = (n: number) => (n < 0 ? `−${-n}` : `${n}`);
+			const final = `Final score: you ${signed(m.scores.you)}, the computer ${signed(m.scores.computer)}.`;
+			$('[data-over-kicker]').textContent = result.label;
+			$('[data-over-title]').textContent = result.headline;
+			$('[data-over-performance]').textContent = `${final} ${result.performance}`;
+			$('[data-over-text]').textContent = `${why} ${left}`;
+			render();
+			$('[data-over]').focus();
+			say(`${lastText} Match over. ${result.label}. ${result.headline} ${final} ${result.performance}`);
+		}
+
+		function newMatch() {
+			window.clearTimeout(computerTimer);
+			paused = false;
+			match = new Match(words);
+			rackOrder = [...match.racks.you];
+			pending.clear();
+			lastCells = [];
+			lastPlay = null;
+			renderLastPlay();
+			turnNumber = 0;
+			focusCell = CENTER;
+			exchangeMode = false;
+			exchangeSel.clear();
+			const first = match.starter === 'you' ? 'You go first.' : 'The computer goes first.';
+			showNotice(`Coin toss: ${first.toLowerCase()}`);
+			startTurn();
+			(slots[0].disabled ? cells[CENTER] : slots[0]).focus();
+			say(`New match. Coin toss: ${first.toLowerCase()} ${match.starter === 'you' ? 'Your turn.' : 'Computer’s turn.'}`);
+		}
+
+		// ---------- The visitor's tiles ----------
+
+		const rackTile = (id: number) => rackOrder.find((t) => t.id === id)!;
+
+		function chooseBlankLetter(): Promise<string> {
+			return new Promise((resolve) => {
+				picker.returnValue = '';
+				picker.showModal();
+				picker.querySelector<HTMLButtonElement>('.sc-picker-letter')!.focus();
+				picker.addEventListener('close', () => resolve(/^[A-Z]$/.test(picker.returnValue) ? picker.returnValue : ''), { once: true });
+			});
+		}
+
+		async function place(tile: Tile, index: number, letter?: string) {
+			if (!yourTurn() || match!.board[index] || pending.has(index)) return false;
+			let chosen = letter ?? tile.letter;
+			if (isBlank(tile) && !letter) {
+				chosen = await chooseBlankLetter();
+				cells[index].focus();
+				if (!chosen || !yourTurn()) return false;
+			}
+			pending.set(index, { tile, letter: chosen });
+			selected = null;
+			rejection = '';
+			render();
+			return true;
+		}
+
+		function takeBack(index: number) {
+			if (!pending.has(index)) return;
+			pending.delete(index);
+			if (selected?.kind === 'board' && selected.index === index) selected = null;
+			rejection = '';
+			render();
+		}
+
+		async function activateCell(index: number) {
+			if (!yourTurn() || exchangeMode) return;
+			if (match!.board[index]) {
+				say(`${cellName(index)} already has a tile.`);
+				return;
+			}
+			const mine = pending.get(index);
+			if (mine) {
+				if (selected?.kind === 'board' && selected.index === index) selected = null;
+				else if (selected?.kind === 'rack') {
+					// Swap: the chosen rack tile goes here, this one goes back.
+					const tile = rackTile(selected.id);
+					pending.delete(index);
+					selected = null;
+					await place(tile, index);
+					return;
+				} else {
+					selected = { kind: 'board', index };
+					say(`Picked up ${mine.letter}. Choose a square to move it to, or your rack to take it back.`);
+				}
+				render();
+				return;
+			}
+			if (selected?.kind === 'rack') {
+				const tile = rackTile(selected.id);
+				if (await place(tile, index)) say(`${isBlank(tile) ? `Blank as ${pending.get(index)!.letter}` : tile.letter} on ${cellName(index)}.`);
+			} else if (selected?.kind === 'board') {
+				const from = selected.index;
+				const moving = pending.get(from)!;
+				pending.delete(from);
+				pending.set(index, moving);
+				selected = null;
+				rejection = '';
+				render();
+				say(`Moved ${moving.letter} to ${cellName(index)}.`);
+			} else {
+				say('Choose a tile from your rack first, or type a letter.');
+			}
+		}
+
+		function activateSlot(n: number) {
+			if (!yourTurn()) return;
+			const tile = rackOrder[n];
+			const onBoard = tile && pendingIds().has(tile.id);
+			if (exchangeMode) {
+				if (!tile || onBoard) return;
+				if (exchangeSel.has(tile.id)) exchangeSel.delete(tile.id);
+				else exchangeSel.add(tile.id);
+				render();
+				return;
+			}
+			if (selected?.kind === 'board') {
+				// Take the picked-up tile back to the rack.
+				const index = selected.index;
+				const letter = pending.get(index)!.letter;
+				takeBack(index);
+				say(`${letter} back on your rack.`);
+				return;
+			}
+			if (!tile || onBoard) return;
+			if (selected?.kind === 'rack') {
+				if (selected.id === tile.id) {
+					selected = null;
+				} else {
+					// Swap the two rack tiles.
+					const a = rackOrder.findIndex((t) => t.id === (selected as { id: number }).id);
+					[rackOrder[a], rackOrder[n]] = [rackOrder[n], rackOrder[a]];
+					selected = null;
+					say('Tiles swapped.');
+				}
+			} else {
+				selected = { kind: 'rack', id: tile.id };
+				say(`${tileName(tile)} selected. Choose a square.`);
+			}
+			render();
+		}
+
+		function recallAll() {
+			pending.clear();
+			selected = null;
+			rejection = '';
+			render();
+		}
+
+		function submitPlay() {
+			if (!yourTurn() || pending.size === 0) return;
+			const result = checkPlay(match!.board, placements(), words);
+			if (!result.ok) {
+				rejection = `Not played: ${result.reason}`;
+				render();
+				say(rejection);
+				return;
+			}
+			afterTurn(match!.play(placements()));
+		}
+
+		/** The next empty square from `index` in the typing direction. */
+		function nextSquare(index: number, dir: 'across' | 'down', back = false): number | null {
+			const d = (dir === 'across' ? 1 : SIZE) * (back ? -1 : 1);
+			let i = index + d;
+			while (i >= 0 && i < CELLS && (dir === 'down' || rowOf(i) === rowOf(index))) {
+				if (!match!.board[i] && !pending.has(i)) return i;
+				if (back && pending.has(i)) return i;
+				i += d;
+			}
+			return null;
+		}
+
+		function currentDir(): 'across' | 'down' {
+			const idx = [...pending.keys()];
+			if (idx.length >= 2) {
+				if (new Set(idx.map(rowOf)).size === 1) return 'across';
+				if (new Set(idx.map(colOf)).size === 1) return 'down';
+			}
+			return typingDir;
+		}
+
+		async function typeLetter(index: number, letter: string) {
+			if (!yourTurn() || exchangeMode) return;
+			if (match!.board[index] || pending.has(index)) {
+				const next = nextSquare(index, currentDir());
+				if (next === null) return;
+				index = next;
+			}
+			const used = pendingIds();
+			const free = rackOrder.filter((t) => !used.has(t.id));
+			const tile = free.find((t) => t.letter === letter) ?? free.find(isBlank);
+			if (!tile) {
+				say(`You don’t have ${/^[AEIOU]/.test(letter) ? 'an' : 'a'} ${letter}.`);
+				return;
+			}
+			const dir = currentDir();
+			if (!(await place(tile, index, letter))) return;
+			const next = nextSquare(index, pending.size >= 2 ? currentDir() : dir);
+			focusTo(next ?? index);
+		}
+
+		function focusTo(index: number) {
+			focusCell = index;
+			cells.forEach((c, i) => (c.tabIndex = i === index ? 0 : -1));
+			cells[index].focus();
+		}
+
+		// ---------- Events ----------
+
+		// ---------- Loading ----------
+		// The word list file: words the computer may play, a blank line, then
+		// words only the visitor may play (see src/games/scrabool/dictionary/).
+
+		const loadStatus = $('[data-load-status]');
+		fetch(root.dataset.wordsUrl!)
+			.then((r) => {
+				if (!r.ok) throw new Error(`HTTP ${r.status}`);
+				return r.text();
+			})
+			.then((text) => {
+				const [forComputer, visitorOnly = ''] = text.toUpperCase().split(/\r?\n\r?\n/);
+				const computerList = forComputer.split(/\r?\n/).filter(Boolean);
+				const computerSet = new Set(computerList);
+				const all = new Set(computerList);
+				for (const w of visitorOnly.split(/\r?\n/)) if (w) all.add(w);
+				words = all;
+				computerWords = { trie: new Trie(computerList), words: computerSet };
+				loadStatus.textContent = '';
+				loadStatus.hidden = true;
+				startButton.disabled = false;
+				// A saved match comes back paused, with Resume game and Start new game.
+				if (restore()) {
+					$('[data-start]').hidden = true;
+					game.hidden = false;
+					fitBoard();
+					$('[data-paused]').focus({ preventScroll: true });
+					say('You have a saved match. Choose Resume game or Start new game.');
+				}
+			})
+			.catch(() => {
+				loadStatus.textContent = 'The word list didn’t load. Reload the page to try again.';
+			});
+
+		startButton.addEventListener('click', () => {
+			$('[data-start]').hidden = true;
+			$('[data-game]').hidden = false;
+			newMatch();
+			fitBoard();
+			// Line the match up under the site header, so the panels and rack are in view.
+			game.scrollIntoView({ block: 'start' });
+		});
+		$('[data-new-match]').addEventListener('click', newMatch);
+		$('[data-resume]').addEventListener('click', resume);
+		$('[data-restart]').addEventListener('click', () => {
+			newMatch();
+			game.scrollIntoView({ block: 'start' });
+		});
+
+		// Leaving pauses and saves: another tab or app, another page, or closing
+		// the window. Coming back (including through the back button) shows the
+		// paused panel; nothing moves until Resume game.
+		document.addEventListener('visibilitychange', () => {
+			if (document.visibilityState === 'hidden') pause();
+		});
+		window.addEventListener('pagehide', () => {
+			pause();
+			save();
+		});
+		window.addEventListener('pageshow', (event) => {
+			if (event.persisted && paused) $('[data-paused]').focus({ preventScroll: true });
+		});
+
+		cells.forEach((cell, i) => {
+			cell.addEventListener('click', () => {
+				focusCell = i;
+				activateCell(i);
+			});
+			cell.addEventListener('focus', () => {
+				focusCell = i;
+				keepClear(cell);
+				cells.forEach((c, j) => (c.tabIndex = j === i ? 0 : -1));
+			});
+			cell.addEventListener('keydown', (event) => {
+				const r = rowOf(i);
+				const c = colOf(i);
+				const moves: Record<string, [number, 'across' | 'down']> = {
+					ArrowRight: [r * SIZE + Math.min(SIZE - 1, c + 1), 'across'],
+					ArrowLeft: [r * SIZE + Math.max(0, c - 1), 'across'],
+					ArrowDown: [Math.min(SIZE - 1, r + 1) * SIZE + c, 'down'],
+					ArrowUp: [Math.max(0, r - 1) * SIZE + c, 'down'],
+					Home: [r * SIZE, 'across'],
+					End: [r * SIZE + SIZE - 1, 'across'],
+				};
+				if (event.key in moves) {
+					event.preventDefault();
+					[, typingDir] = moves[event.key];
+					focusTo(moves[event.key][0]);
+				} else if (event.key === ' ') {
+					event.preventDefault();
+					activateCell(i);
+				} else if (event.key === 'Enter') {
+					event.preventDefault();
+					if (pending.size && !(selected?.kind === 'rack')) submitPlay();
+					else activateCell(i);
+				} else if (event.key === 'Backspace' || event.key === 'Delete') {
+					event.preventDefault();
+					if (pending.has(i)) takeBack(i);
+					else {
+						const back = nextSquare(i, currentDir(), true);
+						if (back !== null && pending.has(back)) {
+							takeBack(back);
+							focusTo(back);
+						}
+					}
+				} else if (event.key === 'Escape') {
+					selected = null;
+					render();
+				} else if (/^[a-z]$/i.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+					event.preventDefault();
+					typeLetter(i, event.key.toUpperCase());
+				}
+			});
+		});
+
+		slots.forEach((slot, n) => {
+			slot.addEventListener('click', () => activateSlot(n));
+			slot.addEventListener('keydown', (event) => {
+				const to = event.key === 'ArrowRight' ? n + 1 : event.key === 'ArrowLeft' ? n - 1 : -1;
+				if (to >= 0 && to < slots.length) {
+					event.preventDefault();
+					slots[to].focus();
+				}
+			});
+		});
+
+		submit.addEventListener('click', submitPlay);
+		recall.addEventListener('click', () => {
+			recallAll();
+			say('All your tiles are back on your rack.');
+		});
+		shuffleButton.addEventListener('click', () => {
+			const used = pendingIds();
+			const free = shuffle(rackOrder.filter((t) => !used.has(t.id)));
+			rackOrder = rackOrder.map((t) => (used.has(t.id) ? t : free.shift()!));
+			selected = null;
+			render();
+			say('Rack shuffled.');
+		});
+		exchangeButton.addEventListener('click', () => {
+			recallAll();
+			exchangeMode = true;
+			exchangeSel.clear();
+			render();
+			slots[0].focus();
+			say('Choose the tiles to exchange, then confirm.');
+		});
+		$('[data-exchange-cancel]').addEventListener('click', () => {
+			exchangeMode = false;
+			exchangeSel.clear();
+			render();
+			exchangeButton.focus();
+		});
+		exchangeConfirm.addEventListener('click', () => {
+			if (!yourTurn() || !match!.canExchange(exchangeSel.size)) return;
+			const tiles = rackOrder.filter((t) => exchangeSel.has(t.id));
+			afterTurn(match!.exchange(tiles));
+		});
+		passButton.addEventListener('click', () => {
+			if (!yourTurn()) return;
+			afterTurn(match!.pass());
+		});
+
+		window.setInterval(() => {
+			if (!match || match.over || paused) return;
+			if (Date.now() - lastSaved > 5000) save();
+			const left = deadline - Date.now();
+			if (left <= 0) {
+				timeOut();
+				return;
+			}
+			if (!warned && left <= 30_000 && match.turn === 'you') {
+				warned = true;
+				say('30 seconds left in your turn.');
+			}
+			renderTimer();
+		}, 250);
+	}
+</script>
+
+<style>
+	/* ---------- Shared type ---------- */
+	.sc-kicker {
+		color: var(--accent-ink);
+	}
+
+	.sc-muted {
+		color: var(--muted);
+	}
+
+	.sc-heading {
+		font-family: var(--font-display);
+		font-size: var(--text-2xl);
+		font-weight: 500;
+		line-height: var(--leading-display-1);
+		letter-spacing: var(--tracking-display-1);
+		color: var(--ink-strong);
+		text-wrap: balance;
+	}
+
+	@media (min-width: 48rem) {
+		.sc-heading {
+			font-size: var(--text-3xl);
+		}
+	}
+
+	.sc-text {
+		max-width: 44rem;
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	.sc-noscript {
+		padding: var(--space-6);
+		border-bottom: var(--border);
+		color: var(--muted);
+	}
+
+	/* ---------- Start screen ---------- */
+	.sc-start {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		border-bottom: var(--border);
+	}
+
+	@media (min-width: 64rem) {
+		.sc-start {
+			grid-template-columns: minmax(0, 1fr) 20rem;
+		}
+	}
+
+	.sc-start-copy,
+	.sc-start-side {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+		padding: var(--space-8) var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.sc-start-copy,
+		.sc-start-side {
+			padding: var(--space-10);
+		}
+	}
+
+	.sc-start-side {
+		border-top: var(--border);
+	}
+
+	@media (min-width: 64rem) {
+		.sc-start-side {
+			border-top: 0;
+			border-left: var(--border);
+		}
+	}
+
+	.sc-list {
+		display: grid;
+		gap: var(--space-2);
+		max-width: 44rem;
+		margin: 0;
+		padding-left: 1.5em;
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	.sc-list li::marker {
+		font-family: var(--font-mono);
+		font-size: var(--text-sm);
+		color: var(--ink);
+	}
+
+	.sc-start-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-4) var(--space-6);
+		margin-top: var(--space-2);
+	}
+
+	/* ---------- Bonus squares and legend ---------- */
+	[data-bonus='DL'] {
+		--bonus: var(--principle-mint);
+	}
+
+	[data-bonus='TL'] {
+		--bonus: var(--principle-blue);
+	}
+
+	[data-bonus='DW'] {
+		--bonus: var(--principle-magenta);
+	}
+
+	[data-bonus='TW'] {
+		--bonus: var(--principle-coral);
+	}
+
+	.sc-legend {
+		display: grid;
+		gap: var(--space-2);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.sc-legend-item {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		font-size: var(--text-sm);
+		color: var(--ink);
+	}
+
+	.sc-swatch {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		border: 1px solid var(--bonus);
+		background: color-mix(in srgb, var(--bonus) 16%, var(--bg));
+		color: var(--bonus);
+		font-family: var(--font-mono);
+		font-size: 11px;
+		font-weight: 600;
+	}
+
+	/* ---------- Match layout ----------
+	   The whole board is always in view and never scrolls: it's sized to the
+	   space left for it (the smaller of that space's width and height), and
+	   the match lines up under the sticky site header when it starts.
+	   From 64rem: the match is as tall as the window under the header. The
+	   board fills the left column above the rack and controls; a 19rem panel
+	   on the right keeps the status at the top and scrolls the rest.
+	   Below 64rem: a compact status, the board, the rack and controls, then
+	   the rest, in one column. The script sets the board's height (--board-h)
+	   to what the window leaves between the status and the rack, so all three
+	   fit together; on screens at least 34rem tall the status stays pinned
+	   under the header and the rack at the bottom when the page scrolls. */
+	.sc-game {
+		--sticky-top: calc(var(--nav-height) + 1px);
+		scroll-margin-top: var(--sticky-top);
+	}
+
+	.sc-status,
+	.sc-info {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+		padding: var(--space-6);
+		border-bottom: var(--border);
+	}
+
+	.sc-rack-area {
+		background: var(--bg);
+	}
+
+	@media (min-width: 64rem) {
+		.sc-game {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 19rem;
+			height: max(36rem, calc(100dvh - var(--sticky-top)));
+		}
+
+		.sc-main {
+			display: flex;
+			flex-direction: column;
+			min-width: 0;
+			min-height: 0;
+			border-right: var(--border);
+		}
+
+		.sc-board-area {
+			flex: 1;
+			min-height: 0;
+		}
+
+		.sc-rack-area {
+			flex: none;
+		}
+
+		.sc-side {
+			display: flex;
+			flex-direction: column;
+			min-height: 0;
+		}
+
+		.sc-status {
+			flex: none;
+		}
+
+		.sc-info {
+			flex: 1;
+			min-height: 0;
+			overflow-y: auto;
+			border-bottom: 0;
+		}
+	}
+
+	@media (max-width: 63.99rem) {
+		.sc-game {
+			display: flex;
+			flex-direction: column;
+		}
+
+		.sc-main,
+		.sc-side {
+			display: contents;
+		}
+
+		.sc-status {
+			order: 1;
+		}
+
+		.sc-board-area {
+			order: 2;
+			height: var(--board-h, 100vw);
+		}
+
+		.sc-rack-area {
+			order: 3;
+		}
+
+		.sc-info {
+			order: 4;
+		}
+
+		/* While a match is on, the status is a compact strip. */
+		.sc-game[data-live] .sc-status {
+			gap: var(--space-1);
+			padding: var(--space-2) var(--space-4);
+			background: var(--bg);
+		}
+
+		.sc-game[data-live] .sc-turn {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			align-items: center;
+			gap: var(--space-1) var(--space-3);
+			padding: var(--space-1) var(--space-3) var(--space-2);
+		}
+
+		.sc-game[data-live] .sc-turn-kicker,
+		.sc-game[data-live] .sc-timer-label {
+			display: none;
+		}
+
+		.sc-game[data-live] .sc-turn .sc-turn-title {
+			font-size: var(--text-lg);
+		}
+
+		/* "Thinking..." sits on the title's line, so the strip doesn't grow. */
+		.sc-game[data-live] .sc-thinking {
+			grid-column: 2;
+			grid-row: 1;
+			margin-top: 0;
+			overflow: hidden;
+			white-space: nowrap;
+		}
+
+		.sc-game[data-live] .sc-timer {
+			grid-column: 3;
+			grid-row: 1;
+			margin-top: 0;
+		}
+
+		.sc-game[data-live] .sc-timer-value {
+			font-size: var(--text-lg);
+		}
+
+		.sc-game[data-live] .sc-timer-meter {
+			grid-column: 1 / -1;
+		}
+
+		/* Scores in one row, each label beside its value. */
+		.sc-game[data-live] .sc-scores {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+
+		.sc-game[data-live] .sc-score {
+			flex-direction: row;
+			align-items: baseline;
+			justify-content: space-between;
+			gap: var(--space-2);
+			padding: 2px var(--space-2);
+		}
+
+		.sc-game[data-live] .sc-score dt {
+			white-space: nowrap;
+		}
+
+		.sc-game[data-live] .sc-score dd {
+			font-size: var(--text-lg);
+		}
+
+		.sc-game[data-live] .sc-bag-long {
+			display: none;
+		}
+
+		.sc-game[data-live] .sc-bag-short {
+			display: inline;
+		}
+
+		.sc-game[data-live] .sc-score--bag {
+			grid-column: auto;
+		}
+
+		/* The notice keeps one line's room even when empty, so the board
+		   doesn't resize as notices come and go. */
+		.sc-game[data-live] .sc-notice {
+			overflow: hidden;
+			padding: 2px var(--space-3);
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.sc-game[data-live] .sc-notice[hidden] {
+			display: block !important;
+			visibility: hidden;
+		}
+
+		/* The rack and its buttons, compact. (.sc-game outranks the base rack
+		   rules further down.) */
+		.sc-game .sc-rack-area {
+			gap: var(--space-2);
+			padding: var(--space-2) var(--space-4) var(--space-3);
+			border-top: var(--border);
+		}
+
+		.sc-game .sc-rack-head {
+			display: none;
+		}
+
+		.sc-game .sc-rack {
+			max-width: 24rem;
+		}
+
+		/* Two lines' room, so the rack doesn't resize as the preview changes. */
+		.sc-game .sc-preview {
+			display: -webkit-box;
+			height: calc(2 * 1.35em);
+			overflow: hidden;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			font-size: var(--text-xs);
+			line-height: 1.35;
+		}
+
+		.sc-game .sc-controls {
+			--button-height: 2.5rem;
+			--button-padding: var(--space-2);
+			--button-tracking: 0.02em;
+			gap: var(--space-1);
+		}
+
+		.sc-controls :global(.button) {
+			flex: 1 1 auto;
+		}
+	}
+
+	/* The narrowest phones: just enough room for the five buttons in a row. */
+	@media (max-width: 24rem) {
+		.sc-game .sc-controls {
+			--button-padding: var(--space-1);
+		}
+	}
+
+	/* Short landscape screens (phones turned sideways): the board on the left,
+	   as tall as the window under the header; the status, rack and the rest
+	   on the right, with the rest scrolling. */
+	@media (max-width: 63.99rem) and (orientation: landscape) and (max-height: 33.99rem) {
+		.sc-game {
+			display: grid;
+			grid-template-columns: max(16rem, calc(100dvh - var(--sticky-top))) minmax(0, 1fr);
+			grid-template-rows: auto auto minmax(0, 1fr);
+			height: max(16rem, calc(100dvh - var(--sticky-top)));
+		}
+
+		.sc-board-area {
+			grid-column: 1;
+			grid-row: 1 / -1;
+			height: auto;
+			border-right: var(--border);
+		}
+
+		.sc-status {
+			grid-column: 2;
+			grid-row: 1;
+		}
+
+		.sc-game .sc-rack-area {
+			grid-column: 2;
+			grid-row: 2;
+		}
+
+		.sc-info {
+			grid-column: 2;
+			grid-row: 3;
+			overflow-y: auto;
+			border-bottom: 0;
+		}
+	}
+
+	@media (max-width: 63.99rem) and (min-height: 34rem) {
+		.sc-game[data-live] .sc-status {
+			position: sticky;
+			top: var(--sticky-top);
+			z-index: 3;
+		}
+
+		.sc-game .sc-rack-area {
+			position: sticky;
+			bottom: 0;
+			z-index: 3;
+		}
+	}
+
+	/* ---------- Turn and timer ---------- */
+	.sc-turn {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		padding: var(--space-4);
+		border: var(--border);
+		border-left: 4px solid var(--line-strong);
+		background: var(--bg);
+	}
+
+	/* "Your turn" is the loudest state: an --accent-ink bar and a raised box. */
+	.sc-turn[data-player='you'] {
+		border-left-color: var(--accent-ink);
+		background: var(--bg-raised);
+	}
+
+	.sc-turn-title {
+		font-family: var(--font-display);
+		font-size: var(--text-2xl);
+		font-weight: 500;
+		line-height: 1.15;
+		color: var(--ink-strong);
+	}
+
+	.sc-turn[data-player='computer'] .sc-turn-title {
+		color: var(--muted);
+	}
+
+	.sc-thinking {
+		margin-top: calc(-1 * var(--space-1));
+		font-size: var(--text-sm);
+		color: var(--muted);
+	}
+
+	.sc-dots span {
+		display: inline-block;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.sc-dots span {
+			animation: sc-dot 1.2s var(--ease-in-out) infinite both;
+		}
+
+		.sc-dots span:nth-child(2) {
+			animation-delay: 0.2s;
+		}
+
+		.sc-dots span:nth-child(3) {
+			animation-delay: 0.4s;
+		}
+	}
+
+	@keyframes sc-dot {
+		0%,
+		80%,
+		100% {
+			opacity: 0.2;
+		}
+		40% {
+			opacity: 1;
+		}
+	}
+
+	.sc-timer {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-3);
+		margin-top: var(--space-1);
+	}
+
+	.sc-timer-label {
+		color: var(--muted);
+	}
+
+	.sc-timer-value {
+		font-family: var(--font-display);
+		font-size: var(--text-xl);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		letter-spacing: 0.01em;
+		color: var(--ink-strong);
+	}
+
+	.sc-timer-value[data-low] {
+		color: var(--danger);
+	}
+
+	.sc-timer-meter {
+		height: 4px;
+		background: var(--bg-sunken);
+	}
+
+	.sc-timer-meter span {
+		display: block;
+		height: 100%;
+		background: var(--ink);
+		transform-origin: left center;
+	}
+
+	.sc-timer-meter span[data-low] {
+		background: var(--danger);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.sc-timer-meter span {
+			transition: transform 250ms linear;
+		}
+	}
+
+	.sc-over {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		padding: var(--space-4);
+		border: var(--border);
+		border-left: 4px solid var(--accent-ink);
+		background: var(--bg-raised);
+	}
+
+	.sc-over:focus {
+		outline: none;
+	}
+
+	.sc-over .sc-text {
+		font-size: var(--text-sm);
+	}
+
+	.sc-over .sc-over-performance {
+		color: var(--ink);
+	}
+
+	.sc-over-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+	}
+
+	/* ---------- Scores ---------- */
+	.sc-scores {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1px;
+		margin: 0;
+		border: var(--border);
+		background: var(--line);
+	}
+
+	.sc-score {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		padding: var(--space-3) var(--space-4);
+		background: var(--bg);
+	}
+
+	.sc-score dt {
+		color: var(--muted);
+	}
+
+	.sc-score dd {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: var(--text-2xl);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink-strong);
+	}
+
+	.sc-score--bag {
+		grid-column: 1 / -1;
+	}
+
+	.sc-bag-short {
+		display: none;
+	}
+
+	.sc-score--bag dd {
+		font-size: var(--text-lg);
+	}
+
+	/* Whoever's turn it is: an --ink line under their score. */
+	.sc-score[data-active] {
+		box-shadow: inset 0 -3px 0 var(--ink);
+	}
+
+	.sc-notice {
+		padding: var(--space-3) var(--space-4);
+		border-left: 2px solid var(--accent-ink);
+		background: var(--bg-sunken);
+		font-size: var(--text-sm);
+		line-height: var(--leading-relaxed);
+		color: var(--ink);
+	}
+
+	/* ---------- Board ----------
+	   The board area is a size container: the board is the smaller of its
+	   width and height, less the padding, so all 225 squares always show. */
+	.sc-board-area {
+		--board-pad: var(--space-2);
+		display: grid;
+		place-items: center;
+		container-type: size;
+	}
+
+	@media (min-width: 48rem) {
+		.sc-board-area {
+			--board-pad: var(--space-4);
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.sc-board-area {
+			--board-pad: var(--space-6);
+		}
+	}
+
+	.sc-board-frame {
+		width: calc(min(100cqw, 100cqh) - 2 * var(--board-pad));
+		max-width: 56rem;
+	}
+
+	.sc-board-size {
+		container-type: inline-size;
+	}
+
+	.sc-board {
+		display: grid;
+		gap: 1px;
+		border: 1px solid var(--line-strong);
+		background: var(--line);
+	}
+
+	.sc-row {
+		display: grid;
+		grid-template-columns: repeat(15, minmax(0, 1fr));
+		gap: 1px;
+	}
+
+	.sc-cell {
+		--cell: calc((100cqi - 16px) / 15);
+		position: relative;
+		display: grid;
+		place-items: center;
+		aspect-ratio: 1;
+		min-width: 0;
+		/* Keep squares square however small: content never stretches them. */
+		min-height: 0;
+		overflow: hidden;
+		background: var(--bg);
+		cursor: pointer;
+		user-select: none;
+	}
+
+	.sc-cell[data-bonus] {
+		background: color-mix(in srgb, var(--bonus) 16%, var(--bg));
+	}
+
+	.sc-cell-bonus {
+		font-family: var(--font-mono);
+		font-size: max(8px, calc(var(--cell) * 0.26));
+		font-weight: 600;
+		letter-spacing: 0.02em;
+		color: var(--bonus);
+	}
+
+	.sc-cell[data-center] .sc-cell-bonus {
+		font-size: max(10px, calc(var(--cell) * 0.5));
+		font-family: var(--font-display);
+	}
+
+	.sc-cell:focus-visible {
+		z-index: 2;
+		outline: var(--focus-width) solid var(--focus-color);
+		outline-offset: 0;
+	}
+
+	@media (hover: hover) {
+		.sc-cell:not([data-state='tile']):hover {
+			box-shadow: inset 0 0 0 2px var(--line-strong);
+		}
+	}
+
+	/* ---------- Tiles: on the board and in the rack ---------- */
+	.sc :global(.sc-tile) {
+		position: absolute;
+		inset: 1px;
+		display: grid;
+		place-items: center;
+		border-radius: 2px;
+		background: var(--invert-bg);
+		color: var(--invert-fg);
+		font-family: var(--font-display);
+		font-weight: 500;
+		line-height: 1;
+	}
+
+	.sc :global(.sc-letter) {
+		font-size: max(11px, calc(var(--cell, 48px) * 0.52));
+	}
+
+	.sc :global(.sc-value) {
+		position: absolute;
+		right: 8%;
+		bottom: 6%;
+		font-family: var(--font-mono);
+		font-size: max(6px, calc(var(--cell, 48px) * 0.22));
+	}
+
+	/* A blank tile's letter is faded, so it reads as a blank (it scores 0). */
+	.sc [data-blank] :global(.sc-letter) {
+		opacity: 0.65;
+	}
+
+	/* Unsubmitted tiles: raised, with an --accent-ink border. */
+	.sc-cell[data-state='pending'] :global(.sc-tile) {
+		border: 2px solid var(--accent-ink);
+		background: var(--bg-raised);
+		color: var(--ink-strong);
+	}
+
+	.sc-cell[data-selected] :global(.sc-tile) {
+		outline: 3px solid var(--accent-ink);
+		outline-offset: 1px;
+		z-index: 1;
+	}
+
+	/* The latest play (either player's): --principle-violet tiles with --bg
+	   letters and values (at least 5:1 in both themes), until the next play.
+	   Violet isn't a bonus-square color, so it can't be mistaken for one. */
+	.sc-cell[data-last] :global(.sc-tile) {
+		background: var(--principle-violet);
+		color: var(--bg);
+		box-shadow: 0 0 0 1px var(--principle-violet);
+	}
+
+	.sc-swatch--last {
+		border-color: var(--principle-violet);
+		background: var(--principle-violet);
+		color: var(--bg);
+		font-family: var(--font-display);
+		font-size: var(--text-sm);
+	}
+
+	/* Words the unsubmitted play makes: on the list (--success) or not (--danger). */
+	.sc-cell[data-preview]::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		border: 2px solid var(--success);
+		pointer-events: none;
+	}
+
+	.sc-cell[data-preview='bad']::after {
+		border-color: var(--danger);
+		border-style: dashed;
+	}
+
+	/* ---------- Rack and controls ---------- */
+	.sc-rack-area {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		padding: var(--space-6);
+		border-top: var(--border);
+		border-bottom: var(--border);
+	}
+
+	@media (min-width: 64rem) {
+		.sc-rack-area {
+			padding: var(--space-4) var(--space-6);
+			border-bottom: 0;
+		}
+
+		.sc-rack {
+			max-width: 22rem;
+		}
+	}
+
+	/* Wide screens: the rack and the buttons side by side, to leave the board room. */
+	@media (min-width: 80rem) {
+		.sc-rack-area {
+			display: grid;
+			grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+			grid-template-areas:
+				'head head'
+				'rack controls'
+				'preview preview';
+			align-items: center;
+			gap: var(--space-3) var(--space-6);
+			padding: var(--space-4) var(--space-6);
+			border-bottom: 0;
+		}
+
+		.sc-rack-head {
+			grid-area: head;
+		}
+
+		.sc-rack {
+			grid-area: rack;
+		}
+
+		.sc-preview {
+			grid-area: preview;
+		}
+
+		.sc-controls {
+			grid-area: controls;
+		}
+	}
+
+	.sc-rack-head {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: var(--space-2) var(--space-4);
+	}
+
+	.sc-rack {
+		display: grid;
+		grid-template-columns: repeat(7, minmax(0, 1fr));
+		gap: var(--space-2);
+		max-width: 30rem;
+		container-type: inline-size;
+	}
+
+	.sc-slot {
+		/* Tile type scales with the slot, as on the board. */
+		--cell: calc((100cqi - 6 * var(--space-2)) / 7);
+		position: relative;
+		aspect-ratio: 1;
+		min-width: 40px;
+		margin: 0;
+		padding: 0;
+		border: 1px dashed var(--line-strong);
+		background: var(--bg-sunken);
+		cursor: pointer;
+	}
+
+	.sc-slot:disabled {
+		cursor: default;
+	}
+
+	.sc-slot[data-state='tile'] {
+		border-color: transparent;
+		background: transparent;
+	}
+
+	.sc-slot[aria-pressed='true'] :global(.sc-tile) {
+		outline: 3px solid var(--accent-ink);
+		outline-offset: 2px;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.sc-slot :global(.sc-tile) {
+			transition: transform var(--duration-200) var(--ease-in-out);
+		}
+
+		.sc-slot[aria-pressed='true'] :global(.sc-tile) {
+			transform: translateY(-4px);
+		}
+	}
+
+	.sc-preview {
+		min-height: 1.5em;
+		padding-left: var(--space-3);
+		border-left: 2px solid var(--line-strong);
+		font-size: var(--text-sm);
+		line-height: var(--leading-relaxed);
+		color: var(--ink);
+	}
+
+	.sc-preview[data-state='ok'] {
+		border-left-color: var(--success);
+	}
+
+	.sc-preview[data-state='bad'] {
+		border-left-color: var(--danger);
+	}
+
+	.sc-controls {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	/* ---------- Side information ---------- */
+	.sc-fact {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+
+	/* The latest play: who played, the words and points, then each word with its points and definition (or that there isn't one). */
+	.sc-lastplay {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+
+	.sc-lastplay-title {
+		font-family: var(--font-display);
+		font-size: var(--text-lg);
+		font-weight: 500;
+		color: var(--ink-strong);
+	}
+
+	.sc-lastplay-words {
+		display: grid;
+		gap: var(--space-3);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.sc :global(.sc-lastplay-word) {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		padding: var(--space-3) var(--space-4);
+		border: var(--border);
+		border-left: 2px solid var(--success);
+		background: var(--bg);
+	}
+
+	.sc :global(.sc-lastplay-head) {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-3);
+	}
+
+	.sc :global(.sc-lastplay-name) {
+		font-family: var(--font-display);
+		font-weight: 500;
+		letter-spacing: 0.02em;
+		color: var(--ink-strong);
+	}
+
+	.sc :global(.sc-lastplay-score) {
+		font-family: var(--font-mono);
+		font-size: var(--text-sm);
+		font-variant-numeric: tabular-nums;
+		color: var(--ink);
+	}
+
+	.sc :global(.sc-lastplay-def) {
+		font-size: var(--text-sm);
+		line-height: var(--leading-relaxed);
+		color: var(--ink);
+	}
+
+	.sc :global(.sc-lastplay-def[data-state]) {
+		color: var(--muted);
+	}
+
+	.sc :global(.sc-lastplay-pos) {
+		font-family: var(--font-mono);
+		font-size: 0.6875rem;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--accent-ink);
+	}
+
+	.sc-credit {
+		font-size: var(--text-xs);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	.sc-credit :global(a) {
+		color: inherit;
+		text-underline-offset: 3px;
+	}
+
+	.sc-hidden-rack {
+		display: flex;
+		gap: 4px;
+	}
+
+	.sc-hidden-rack :global(.sc-back) {
+		width: 20px;
+		height: 20px;
+		border-radius: 2px;
+		background: var(--ink-strong);
+		opacity: 0.85;
+	}
+
+	.sc-legend-box {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+
+	/* ---------- Blank tile letter picker ---------- */
+	.sc-picker {
+		width: min(26rem, calc(100% - 2 * var(--space-4)));
+		padding: 0;
+		border: var(--border);
+		background: var(--bg-raised);
+		color: var(--ink);
+		box-shadow: 0 24px 64px -24px rgb(0 0 0 / 0.35);
+	}
+
+	.sc-picker::backdrop {
+		background: rgb(0 0 0 / 0.45);
+	}
+
+	.sc-picker-form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+		padding: var(--space-6);
+	}
+
+	.sc-picker-title {
+		font-family: var(--font-display);
+		font-size: var(--text-lg);
+		font-weight: 500;
+		color: var(--ink-strong);
+	}
+
+	.sc-picker-letters {
+		display: grid;
+		grid-template-columns: repeat(7, minmax(0, 1fr));
+		gap: var(--space-1);
+	}
+
+	.sc-picker-letter {
+		min-height: 44px;
+		margin: 0;
+		border: var(--border-strong);
+		background: var(--bg);
+		color: var(--ink-strong);
+		font-family: var(--font-display);
+		font-size: var(--text-lg);
+		cursor: pointer;
+	}
+
+	@media (hover: hover) {
+		.sc-picker-letter:hover {
+			background: var(--invert-bg);
+			color: var(--invert-fg);
+		}
+	}
+
+	[hidden] {
+		display: none !important;
+	}
+
+</style>

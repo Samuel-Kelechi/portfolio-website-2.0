@@ -1,0 +1,854 @@
+---
+// Cluez: a start panel on the page (personal best, last run, Start), and a
+// dialog for play: score, best, a 60-second clock, the description, four
+// options and the 50/50 lifeline. Rules live in src/games/cluez/engine.ts,
+// questions in src/games/cluez/bank/. The bank is validated here, at build time.
+import Button from '../Button.astro';
+import { bank } from '../../games/cluez/bank';
+import { MIN_BANK, QUESTION_MS } from '../../games/cluez/engine';
+import { ASK, validateBank } from '../../games/cluez/types';
+import { formatCountdown } from '../../games/shared/storage';
+
+validateBank(bank, MIN_BANK);
+---
+
+<section class="cz" aria-label="Cluez" data-cluez>
+	<dl class="cz-stats">
+		<div class="stat">
+			<dt class="label stat-label">Personal best</dt>
+			<dd class="stat-value" data-best>0</dd>
+		</div>
+		<div class="stat">
+			<dt class="label stat-label">Last run</dt>
+			<dd class="stat-value" data-last>—</dd>
+		</div>
+	</dl>
+
+	<div class="cz-start" data-start-panel>
+		<div class="cz-start-copy">
+			<p class="cz-start-title" data-start-title>Ready when you are</p>
+			<p class="cz-start-text" data-start-text>
+				Questions keep coming until you miss one or run out of time. Your 50/50 is waiting.
+			</p>
+		</div>
+		<Button data-start aria-haspopup="dialog" disabled>Start</Button>
+	</div>
+
+	<noscript>
+		<p class="cz-noscript">Cluez needs JavaScript to deal its questions. Turn it on to play.</p>
+	</noscript>
+
+	<p class="visually-hidden" role="status" data-page-announce></p>
+
+	<dialog class="cz-dialog" aria-label="Cluez" data-dialog>
+		<form class="cz-form" data-form novalidate>
+			<div class="cz-bar">
+				<p class="label cz-meta" data-meta>Question 01</p>
+				<button class="cz-close" type="button" aria-label="Close" data-close>
+					<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+						<path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.5"></path>
+					</svg>
+				</button>
+			</div>
+
+			<dl class="cz-hud">
+				<div class="hud-cell">
+					<dt class="label stat-label">Score</dt>
+					<dd class="hud-value" data-run-score>0</dd>
+				</div>
+				<div class="hud-cell">
+					<dt class="label stat-label">Personal best</dt>
+					<dd class="hud-value" data-run-best>0</dd>
+				</div>
+				<div class="hud-cell">
+					<dt class="label stat-label">Time left</dt>
+					<!-- role=timer isn't announced on its own, so the seconds don't flood screen readers. -->
+					<dd class="hud-value hud-time" role="timer" data-time>{formatCountdown(QUESTION_MS)}</dd>
+				</div>
+			</dl>
+			<div class="cz-meter" aria-hidden="true"><span class="cz-meter-fill" data-meter></span></div>
+
+			<fieldset class="cz-body">
+				<legend class="cz-clue">
+					<span class="cz-description" data-description></span>
+					<span class="cz-ask">{ASK}</span>
+				</legend>
+				<div class="cz-options" data-options></div>
+			</fieldset>
+
+			<div class="cz-result" data-result tabindex="-1" hidden>
+				<p class="result-title" data-result-title></p>
+				<p class="result-answer" data-result-answer></p>
+				<p class="result-explanation" data-result-explanation></p>
+				<p class="result-score" data-result-score></p>
+			</div>
+
+			<div class="cz-actions" data-play-actions>
+				<div class="cz-lifeline">
+					<Button variant="secondary" data-lifeline>
+						<span data-lifeline-text>50/50</span><span class="visually-hidden"> lifeline</span>
+					</Button>
+				</div>
+				<p class="label cz-hint" data-hint aria-hidden="true">Choose an answer</p>
+				<Button type="submit" data-submit disabled>Submit</Button>
+			</div>
+			<div class="cz-actions" data-end-actions hidden>
+				<Button variant="secondary" data-end-close>Close</Button>
+				<Button data-again>Play again</Button>
+			</div>
+
+			<!-- Inside the dialog: while it's open, the rest of the page is hidden from screen readers. -->
+			<p class="visually-hidden" role="status" data-announce></p>
+		</form>
+	</dialog>
+</section>
+
+<script>
+	import { bank } from '../../games/cluez/bank';
+	import {
+		Deck,
+		LOW_TIME_MS,
+		QUESTION_MS,
+		STORAGE_KEYS,
+		answer,
+		expire,
+		isNewBest,
+		loadBest,
+		loadLast,
+		recordBest,
+		saveLast,
+		startRun,
+		useFiftyFifty,
+		type Run,
+	} from '../../games/cluez/engine';
+	import { pickResultMessage } from '../../games/cluez/messages';
+	import { formatCountdown } from '../../games/shared/storage';
+
+	const root = document.querySelector<HTMLElement>('[data-cluez]');
+	if (root) init(root);
+
+	function init(root: HTMLElement) {
+		const $ = <T extends Element = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+		const dialog = $<HTMLDialogElement>('[data-dialog]');
+		const form = $<HTMLFormElement>('[data-form]');
+		const optionsBox = $('[data-options]');
+		const start = $<HTMLButtonElement>('[data-start]');
+		const submit = $<HTMLButtonElement>('[data-submit]');
+		const lifeline = $<HTMLButtonElement>('[data-lifeline]');
+		const hint = $('[data-hint]');
+		const result = $('[data-result]');
+		const timeEl = $('[data-time]');
+		const meter = $('[data-meter]');
+
+		const deck = new Deck(bank);
+		let best = loadBest();
+		let last = loadLast();
+		let run: Run | null = null;
+		/** The question number the low-time warning was last given for. */
+		let warnedFor = 0;
+		let shownTime = '';
+		/** Time left on the clock when the run ended. */
+		let stoppedLeft = 0;
+		/** The finished run's heading, picked once to fit its result (src/games/cluez/messages.ts). */
+		let endMessage = '';
+
+		const pad = (n: number) => String(n).padStart(2, '0');
+		const points = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'point' : 'points'}`;
+
+		function say(element: HTMLElement, message: string) {
+			// Clear first so the same message is announced again.
+			element.textContent = '';
+			window.setTimeout(() => (element.textContent = message), 50);
+		}
+		const announce = (message: string) => say($(dialog.open ? '[data-announce]' : '[data-page-announce]'), message);
+
+		// The page: best, last run, and the start panel's three states.
+		function renderPage() {
+			$('[data-best]').textContent = best.toLocaleString('en-GB');
+			$('[data-last]').textContent = last === null ? '—' : last.toLocaleString('en-GB');
+			const title = $('[data-start-title]');
+			const text = $('[data-start-text]');
+			start.disabled = false;
+			if (run?.status === 'playing') {
+				title.textContent = 'Run in progress';
+				text.textContent = `Question ${run.number}, ${formatCountdown(run.deadline - Date.now())} left. The clock keeps running while the game is closed.`;
+				start.textContent = 'Resume';
+			} else if (run?.status === 'over') {
+				title.textContent = endMessage;
+				text.textContent = `Final score: ${points(run.score)}.${isNewBest(run) ? ' New personal best!' : ''}`;
+				start.textContent = 'Play again';
+			} else {
+				start.textContent = 'Start';
+			}
+		}
+
+		function renderHud() {
+			if (!run) return;
+			$('[data-run-score]').textContent = run.score.toLocaleString('en-GB');
+			$('[data-run-best]').textContent = Math.max(best, run.score).toLocaleString('en-GB');
+			renderClock();
+		}
+
+		function renderClock() {
+			if (!run) return;
+			// The clock stops where it was when the run ended.
+			const left = run.status === 'playing' ? Math.max(0, run.deadline - Date.now()) : stoppedLeft;
+			const text = formatCountdown(left);
+			if (text !== shownTime) {
+				shownTime = text;
+				timeEl.textContent = text;
+			}
+			const fraction = Math.min(1, Math.max(0, left / QUESTION_MS));
+			meter.style.transform = `scaleX(${fraction})`;
+			const low = run.status === 'playing' && left <= LOW_TIME_MS;
+			timeEl.toggleAttribute('data-low', low);
+			meter.toggleAttribute('data-low', low);
+			if (run.status === 'playing') renderPage();
+		}
+
+		function buildOptions() {
+			if (!run) return;
+			const { options } = run.current;
+			optionsBox.replaceChildren(
+				...options.map((text, i) => {
+					const label = document.createElement('label');
+					label.className = 'option';
+					const input = document.createElement('input');
+					input.type = 'radio';
+					input.name = 'answer';
+					input.value = String(i);
+					input.className = 'option-input';
+					const letter = document.createElement('span');
+					letter.className = 'label option-letter';
+					letter.setAttribute('aria-hidden', 'true');
+					letter.textContent = 'ABCD'[i];
+					const span = document.createElement('span');
+					span.className = 'option-text';
+					span.textContent = text;
+					const tag = document.createElement('span');
+					tag.className = 'label option-tag';
+					label.append(input, letter, span, tag);
+					return label;
+				}),
+			);
+		}
+
+		/** Shows the current question, ready to answer. */
+		function showQuestion() {
+			if (!run) return;
+			$('[data-meta]').textContent = `Question ${pad(run.number)}`;
+			$('[data-description]').textContent = run.current.clue.description;
+			buildOptions();
+			applyRemoved();
+			result.hidden = true;
+			$('[data-play-actions]').hidden = false;
+			$('[data-end-actions]').hidden = true;
+			submit.disabled = true;
+			lifeline.disabled = run.lifelineUsed;
+			$('[data-lifeline-text]').textContent = run.lifelineUsed ? '50/50 used' : '50/50';
+			renderHud();
+		}
+
+		function applyRemoved() {
+			if (!run) return;
+			optionsBox.querySelectorAll<HTMLLabelElement>('.option').forEach((label, i) => {
+				const gone = run!.removed.includes(i);
+				label.hidden = gone;
+				const input = label.querySelector('input')!;
+				input.disabled = gone;
+				if (gone) input.checked = false;
+			});
+			submit.disabled = !optionsBox.querySelector('input:checked');
+		}
+
+		const firstOption = () => optionsBox.querySelector<HTMLInputElement>('input:not(:disabled)');
+
+		/** Shows how the run ended, with the answer marked in words as well as color. */
+		function showEnd() {
+			if (!run?.end) return;
+			const { reason, picked } = run.end;
+			const { current } = run;
+			optionsBox.querySelectorAll<HTMLLabelElement>('.option').forEach((label, i) => {
+				label.querySelector('input')!.disabled = true;
+				const tag = label.querySelector('.option-tag')!;
+				if (i === current.answer) {
+					label.dataset.state = 'correct';
+					tag.textContent = 'Correct answer';
+				} else if (i === picked) {
+					label.dataset.state = 'wrong';
+					tag.textContent = 'Your answer';
+				}
+			});
+			$('[data-result-title]').textContent = endMessage;
+			result.dataset.outcome = reason === 'cleared' ? 'correct' : 'wrong';
+			// The heading encourages; this line says what happened.
+			$('[data-result-answer]').textContent =
+				`${reason === 'timeout' ? 'Time’s up. ' : ''}The answer: ${current.options[current.answer]}`;
+			$('[data-result-explanation]').textContent = current.clue.explanation;
+			$('[data-result-score]').textContent = isNewBest(run)
+				? `Final score: ${points(run.score)}. New personal best!`
+				: `Final score: ${points(run.score)}. Your personal best is ${points(best)}.`;
+			result.hidden = false;
+			$('[data-play-actions]').hidden = true;
+			$('[data-end-actions]').hidden = false;
+			renderHud();
+			renderPage();
+		}
+
+		/** Records a finished run: the best is already saved; this saves the last score. */
+		function finish() {
+			if (!run || run.status !== 'over') return;
+			stoppedLeft = run.end?.reason === 'timeout' ? 0 : Math.max(0, run.deadline - Date.now());
+			last = run.score;
+			saveLast(run.score);
+			best = recordBest(run.score);
+			endMessage = pickResultMessage(run.score, run.bestBefore, run.end?.reason ?? 'wrong');
+			if (dialog.open) {
+				showEnd();
+				result.focus();
+			} else {
+				renderPage();
+				const why = run.end?.reason === 'timeout' ? 'Time’s up. ' : '';
+				announce(`${why}${endMessage} Final score: ${points(run.score)}.`);
+			}
+		}
+
+		function newRun() {
+			run = startRun(deck, best);
+			warnedFor = 0;
+			showQuestion();
+			renderPage();
+			if (!dialog.open) dialog.showModal();
+			firstOption()?.focus();
+			announce(`Question 1. You have ${QUESTION_MS / 1000} seconds.`);
+		}
+
+		function openGame() {
+			if (run?.status === 'playing') {
+				showQuestion();
+				// Keep the visitor's choice, if they'd made one before closing.
+				dialog.showModal();
+				firstOption()?.focus();
+			} else {
+				newRun();
+			}
+		}
+
+		function tick() {
+			if (!run || run.status !== 'playing') return;
+			const next = expire(run);
+			if (next !== run) {
+				run = next;
+				finish();
+				return;
+			}
+			renderClock();
+			if (dialog.open && warnedFor !== run.number && run.deadline - Date.now() <= LOW_TIME_MS) {
+				warnedFor = run.number;
+				announce(`${LOW_TIME_MS / 1000} seconds left.`);
+			}
+		}
+
+		optionsBox.addEventListener('change', () => {
+			if (run?.status !== 'playing') return;
+			submit.disabled = false;
+			hint.hidden = true;
+		});
+
+		form.addEventListener('submit', (event) => {
+			event.preventDefault();
+			if (!run || run.status !== 'playing') return;
+			const choice = form.querySelector<HTMLInputElement>('input[name="answer"]:checked');
+			if (!choice) return;
+			const before = run;
+			run = answer(run, Number(choice.value), deck);
+			if (run.status === 'over') {
+				finish();
+				return;
+			}
+			// Correct: save the best straight away, then the next question.
+			best = recordBest(run.score);
+			warnedFor = 0;
+			showQuestion();
+			hint.hidden = false;
+			hint.dataset.tone = 'correct';
+			hint.textContent = `Correct · +${run.score - before.score}`;
+			firstOption()?.focus();
+			announce(`Correct, plus ${run.score - before.score} points. Score ${run.score}. Question ${run.number}.`);
+		});
+
+		lifeline.addEventListener('click', () => {
+			if (!run || run.status !== 'playing' || run.lifelineUsed) return;
+			run = useFiftyFifty(run);
+			if (run.status === 'over') return finish();
+			applyRemoved();
+			lifeline.disabled = true;
+			$('[data-lifeline-text]').textContent = '50/50 used';
+			// The button is now disabled, so move focus to the options.
+			(optionsBox.querySelector<HTMLInputElement>('input:checked') ?? firstOption())?.focus();
+			announce('Two wrong answers removed.');
+		});
+
+		start.addEventListener('click', openGame);
+		$('[data-again]').addEventListener('click', newRun);
+		const close = () => dialog.open && dialog.close();
+		$('[data-close]').addEventListener('click', close);
+		$('[data-end-close]').addEventListener('click', close);
+		// Clicking the backdrop closes too. Closing never pauses the clock.
+		dialog.addEventListener('click', (event) => {
+			if (event.target === dialog) close();
+		});
+		dialog.addEventListener('close', () => {
+			renderPage();
+			start.focus();
+		});
+
+		window.addEventListener('storage', (event) => {
+			if (event.key === null || event.key === STORAGE_KEYS.best) {
+				best = Math.max(best, loadBest());
+				renderPage();
+				renderHud();
+			}
+		});
+		document.addEventListener('visibilitychange', () => {
+			if (!document.hidden) tick();
+		});
+
+		// "Choose an answer" shows until the first pick on each question.
+		const resetHint = () => {
+			hint.hidden = false;
+			delete hint.dataset.tone;
+			hint.textContent = 'Choose an answer';
+		};
+		dialog.addEventListener('close', resetHint);
+		$('[data-again]').addEventListener('click', resetHint);
+		start.addEventListener('click', resetHint);
+
+		renderPage();
+		window.setInterval(tick, 250);
+	}
+</script>
+
+<style>
+	/* Stats: cells on solid --bg separated by 1px lines, like Easy Teasy. */
+	.cz-stats {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1px;
+		margin: 0;
+		background: var(--line);
+		border-bottom: var(--border);
+	}
+
+	.stat {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		padding: var(--space-4) var(--space-6);
+		background: var(--bg);
+	}
+
+	@media (min-width: 48rem) {
+		.stat {
+			padding: var(--space-6) var(--space-10);
+		}
+	}
+
+	.stat-label {
+		color: var(--muted);
+	}
+
+	.stat-value,
+	.hud-value {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: var(--text-base);
+		font-weight: 500;
+		line-height: var(--text-base-leading);
+		font-variant-numeric: tabular-nums;
+		color: var(--ink-strong);
+	}
+
+	@media (min-width: 48rem) {
+		.stat-value {
+			font-size: var(--text-lg);
+			line-height: var(--text-lg-leading);
+		}
+	}
+
+	/* Start panel: the state of play and the one button. */
+	.cz-start {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-6);
+		padding: var(--space-10) var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.cz-start {
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			gap: var(--space-10);
+			padding: var(--space-14) var(--space-10);
+		}
+	}
+
+	.cz-start-title {
+		font-family: var(--font-display);
+		font-size: var(--text-2xl);
+		font-weight: 500;
+		line-height: var(--leading-display-1);
+		letter-spacing: var(--tracking-display-1);
+		color: var(--ink-strong);
+	}
+
+	@media (min-width: 48rem) {
+		.cz-start-title {
+			font-size: var(--text-3xl);
+		}
+	}
+
+	.cz-start-text {
+		max-width: 40rem;
+		margin-top: var(--space-2);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.cz-noscript {
+		padding: var(--space-6);
+		border-top: var(--border);
+		color: var(--muted);
+	}
+
+	/* The game dialog, styled like Easy Teasy's question dialog. */
+	.cz-dialog {
+		width: min(40rem, calc(100% - 2 * var(--space-4)));
+		max-height: calc(100dvh - 2 * var(--space-4));
+		padding: 0;
+		border: var(--border);
+		background: var(--bg-raised);
+		color: var(--ink);
+		box-shadow: 0 24px 64px -24px rgb(0 0 0 / 0.35);
+	}
+
+	.cz-dialog::backdrop {
+		background: rgb(0 0 0 / 0.45);
+		-webkit-backdrop-filter: blur(var(--blur-sm));
+		backdrop-filter: blur(var(--blur-sm));
+	}
+
+	.cz-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-4);
+		padding-left: var(--space-6);
+		border-bottom: var(--border);
+	}
+
+	.cz-meta {
+		color: var(--muted);
+	}
+
+	.cz-close {
+		display: grid;
+		place-items: center;
+		width: 48px;
+		height: 48px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-left: var(--border);
+		background: transparent;
+		color: var(--ink);
+		cursor: pointer;
+		transition:
+			background-color var(--duration-invert) linear,
+			color var(--duration-invert) linear;
+	}
+
+	@media (hover: hover) {
+		.cz-close:hover {
+			background: var(--invert-bg);
+			color: var(--invert-fg);
+		}
+	}
+
+	/* Score, best and time: three cells with 1px lines, then the time bar. */
+	.cz-hud {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 1px;
+		margin: 0;
+		background: var(--line);
+	}
+
+	.hud-cell {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		min-width: 0;
+		padding: var(--space-3) var(--space-4);
+		background: var(--bg-raised);
+	}
+
+	@media (min-width: 48rem) {
+		.hud-cell {
+			padding: var(--space-4) var(--space-6);
+		}
+	}
+
+	.hud-time {
+		letter-spacing: 0.01em;
+		transition: color var(--transition-default);
+	}
+
+	.hud-time[data-low] {
+		color: var(--danger);
+	}
+
+	.cz-meter {
+		height: 4px;
+		border-bottom: var(--border);
+		background: var(--bg-sunken);
+	}
+
+	.cz-meter-fill {
+		display: block;
+		height: 100%;
+		background: var(--ink);
+		transform-origin: left center;
+	}
+
+	.cz-meter-fill[data-low] {
+		background: var(--danger);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.cz-meter-fill {
+			transition: transform 250ms linear;
+		}
+	}
+
+	.cz-body {
+		min-width: 0;
+		margin: 0;
+		padding: var(--space-6);
+		border: 0;
+	}
+
+	@media (min-width: 48rem) {
+		.cz-body {
+			padding: var(--space-8);
+		}
+	}
+
+	.cz-clue {
+		float: left; /* lets the legend wrap like normal text inside the fieldset */
+		width: 100%;
+		padding: 0;
+		font-family: var(--font-display);
+		font-size: var(--text-lg);
+		font-weight: 500;
+		line-height: 1.45;
+		color: var(--ink-strong);
+		text-wrap: pretty;
+	}
+
+	@media (min-width: 48rem) {
+		.cz-clue {
+			font-size: var(--text-xl);
+		}
+	}
+
+	.cz-description,
+	.cz-ask {
+		display: block;
+	}
+
+	.cz-ask {
+		margin-top: var(--space-3);
+		color: var(--accent-ink);
+	}
+
+	.cz-options {
+		clear: both;
+		display: grid;
+		gap: var(--space-2);
+		padding-top: var(--space-6);
+	}
+
+	/* Options are built by the script, so they need :global. */
+	.cz-options :global(.option) {
+		display: grid;
+		grid-template-columns: auto auto 1fr;
+		align-items: center;
+		gap: var(--space-3);
+		min-height: 48px;
+		padding: var(--space-3) var(--space-4);
+		border: var(--border-strong);
+		background: var(--bg);
+		cursor: pointer;
+		transition:
+			border-color var(--transition-default),
+			background-color var(--transition-default);
+	}
+
+	/* Removed by the 50/50. (The scoped [hidden] rule below doesn't reach script-built options.) */
+	.cz-options :global(.option[hidden]) {
+		display: none;
+	}
+
+	.cz-options :global(.option-input) {
+		width: 18px;
+		height: 18px;
+		margin: 0;
+		accent-color: var(--ink);
+	}
+
+	.cz-options :global(.option-letter) {
+		color: var(--muted);
+	}
+
+	.cz-options :global(.option-text) {
+		line-height: 1.4;
+	}
+
+	.cz-options :global(.option-tag) {
+		grid-column: 3;
+		color: inherit;
+	}
+
+	.cz-options :global(.option-tag:empty) {
+		display: none;
+	}
+
+	.cz-options :global(.option:has(:checked)) {
+		border-color: var(--ink);
+		background: var(--bg-raised);
+	}
+
+	.cz-options :global(.option:has(:focus-visible)) {
+		outline: var(--focus-width) solid var(--focus-color);
+		outline-offset: var(--focus-offset);
+	}
+
+	.cz-options :global(.option:has(:disabled)) {
+		cursor: default;
+	}
+
+	@media (hover: hover) {
+		.cz-options :global(.option:not(:has(:disabled)):hover) {
+			border-color: var(--ink);
+		}
+	}
+
+	.cz-options :global(.option[data-state='correct']) {
+		border-color: var(--success);
+		color: var(--ink-strong);
+	}
+
+	.cz-options :global(.option[data-state='correct'] .option-tag) {
+		color: var(--success);
+	}
+
+	.cz-options :global(.option[data-state='wrong']) {
+		border-color: var(--danger);
+	}
+
+	.cz-options :global(.option[data-state='wrong'] .option-tag) {
+		color: var(--danger);
+	}
+
+	.cz-result {
+		margin: 0 var(--space-6);
+		padding: var(--space-4);
+		border-left: 2px solid var(--ink);
+		background: var(--bg-sunken);
+	}
+
+	@media (min-width: 48rem) {
+		.cz-result {
+			margin-inline: var(--space-8);
+		}
+	}
+
+	.cz-result[data-outcome='correct'] {
+		border-left-color: var(--success);
+	}
+
+	.cz-result[data-outcome='wrong'] {
+		border-left-color: var(--danger);
+	}
+
+	.cz-result:focus-visible {
+		outline-offset: var(--focus-offset);
+	}
+
+	.result-title {
+		font-weight: 500;
+		color: var(--ink-strong);
+	}
+
+	.result-answer {
+		margin-top: var(--space-2);
+		font-size: var(--text-sm);
+		color: var(--ink);
+	}
+
+	.result-explanation {
+		margin-top: var(--space-2);
+		font-size: var(--text-sm);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+	}
+
+	.result-score {
+		margin-top: var(--space-3);
+		font-weight: 500;
+		color: var(--ink-strong);
+	}
+
+	.cz-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-3) var(--space-4);
+		padding: var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.cz-actions {
+			padding: var(--space-6) var(--space-8) var(--space-8);
+		}
+	}
+
+	/* The lifeline sits at the start of the row, Submit at the end. */
+	.cz-lifeline {
+		margin-right: auto;
+	}
+
+	.cz-hint {
+		color: var(--muted);
+	}
+
+	.cz-hint[data-tone='correct'] {
+		color: var(--success);
+	}
+
+	[hidden] {
+		display: none !important;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.cz-close,
+		.hud-time {
+			transition: none;
+		}
+	}
+</style>
