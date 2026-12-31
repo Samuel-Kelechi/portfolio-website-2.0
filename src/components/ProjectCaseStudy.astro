@@ -1,0 +1,1070 @@
+---
+// Optional long-form case study after a project's summary, built from `caseStudy`
+// in src/data/projects.ts. From the top: the project overview with a diagram of
+// the journey its chapters follow, the problems, then each chapter with its
+// numbered decisions. Every decision has the problem, the choice the screenshots
+// show, why it matters, and optionally who it's for, a small diagram of steps,
+// and details to look for, then its screenshots (up to four, or more in the
+// 'steps' layout) in the same
+// frames as the images above. The frames share the page's one image viewer, so
+// their numbers continue the image order; [slug].astro checks that they do.
+//
+// An entry can also be a 'challenge' (the challenge, the approach, why it
+// matters) or a 'flow' (a walk through screens, told in paragraphs); each kind
+// is numbered on its own. Its screenshots can be framed as phone screens
+// ('phones'), a single phone screen beside the text ('spotlight'), or one frame
+// at a time with numbered steps to move between them ('steps').
+//
+// `confirm` questions for the project's owner show only on the local development
+// server (import.meta.env.DEV), never in the built site.
+import ProjectImageFrame from './ProjectImageFrame.astro';
+import ProjectPhoneFrames from './ProjectPhoneFrames.astro';
+import { projectAccentStyle, projectAudienceLabels, type Project, type ProjectDecisionKind } from '../data/projects';
+
+interface Props {
+	project: Project;
+}
+
+const { project } = Astro.props;
+const caseStudy = project.caseStudy!;
+const { images } = project;
+const showConfirm = import.meta.env.DEV;
+const pad = (value: number) => String(value).padStart(2, '0');
+
+// Labels for each kind of entry, and the names of its three points.
+const kinds: Record<ProjectDecisionKind, { label: string; plural: string; points?: [string, string, string] }> = {
+	decision: { label: 'Decision', plural: 'Decisions', points: ['The problem', 'The choice', 'Why it matters'] },
+	challenge: { label: 'Challenge', plural: 'Challenges', points: ['The challenge', 'The approach', 'Why it matters'] },
+	flow: { label: 'Flow', plural: 'Flows' },
+};
+
+// Each kind is numbered across the whole case study: Decision 01, Flow 01...
+const counts: Record<ProjectDecisionKind, number> = { decision: 0, challenge: 0, flow: 0 };
+const chapters = caseStudy.chapters.map((chapter) => ({
+	...chapter,
+	decisions: chapter.decisions.map((decision) => {
+		const kind = decision.kind ?? 'decision';
+		const number = pad(++counts[kind]);
+		return { ...decision, kind, number, anchor: `${kind}-${number}`, label: `${kinds[kind].label} ${number}` };
+	}),
+}));
+type Entry = (typeof chapters)[number]['decisions'][number];
+
+// The entries that answer a problem, grouped by kind in the order they appear.
+// Decisions keep the plural label even for one ("Decisions 01").
+const refsFor = (id: string) => {
+	const groups = new Map<ProjectDecisionKind, Entry[]>();
+	for (const entry of chapters.flatMap((chapter) => chapter.decisions)) {
+		if (entry.answers?.includes(id)) groups.set(entry.kind, [...(groups.get(entry.kind) ?? []), entry]);
+	}
+	return [...groups].map(([kind, entries]) => ({
+		label: kind === 'decision' || entries.length > 1 ? kinds[kind].plural : kinds[kind].label,
+		entries,
+	}));
+};
+---
+
+<div class="case-study" style={projectAccentStyle(project)}>
+	<section class="cs-section" aria-labelledby="cs-overview-title">
+		<div class="cs-frame heading-panel cs-split">
+			<h2 class="cs-lead" id="cs-overview-title">Project overview</h2>
+			<div class="cs-prose">
+				{caseStudy.overview.map((paragraph) => <p>{paragraph}</p>)}
+			</div>
+			<nav class="cs-journey-wrap" aria-label="Case study chapters">
+				<p class="label cs-journey-label">The journey, in {chapters.length} chapters</p>
+				<ol class="cs-journey">
+					{
+						chapters.map((chapter, index) => (
+							<li class="cs-step" data-mine={chapter.mine ? '' : undefined}>
+								<a class="cs-step-link" href={`#${chapter.id}`}>
+									<span class="label cs-step-number">{pad(index + 1)}</span>
+									<span class="cs-step-name">{chapter.step}</span>
+									<span class="cs-step-title">{chapter.title}</span>
+									{chapter.mine && <span class="label cs-tag">My part</span>}
+								</a>
+							</li>
+						))
+					}
+				</ol>
+			</nav>
+		</div>
+	</section>
+
+	<section class="cs-section" aria-labelledby="cs-problems-title">
+		<div class="cs-frame heading-panel cs-split">
+			<div>
+				<h2 class="cs-lead" id="cs-problems-title">{caseStudy.problemsTitle ?? 'The problems'}</h2>
+				{caseStudy.problemsIntro && <p class="cs-problems-intro">{caseStudy.problemsIntro}</p>}
+			</div>
+			<ul class="cs-problems">
+				{
+					caseStudy.problems.map((problem) => {
+						const refs = refsFor(problem.id);
+						return (
+							<li class="cs-problem" id={`problem-${problem.id.toLowerCase()}`}>
+								<span class="label cs-badge">{problem.id}</span>
+								<div>
+									<h3 class="cs-problem-title">{problem.title}</h3>
+									<p class="cs-problem-text">{problem.text}</p>
+									{refs.length > 0 && (
+										<p class="label cs-refs">
+											{refs.map((group, groupIndex) => (
+												<>
+													{groupIndex > 0 && ' · '}
+													{group.label}{' '}
+													{group.entries.map((entry, index) => (
+														<>
+															{index > 0 && ', '}
+															<a href={`#${entry.anchor}`}>{entry.number}</a>
+														</>
+													))}
+												</>
+											))}
+										</p>
+									)}
+								</div>
+							</li>
+						);
+					})
+				}
+			</ul>
+		</div>
+	</section>
+
+	{
+		chapters.map((chapter, chapterIndex) => (
+			<section class="cs-section cs-chapter" id={chapter.id} aria-labelledby={`${chapter.id}-title`}>
+				<header class="cs-frame heading-panel cs-chapter-head">
+					<p class="label cs-chapter-label">
+						Chapter {pad(chapterIndex + 1)} of {pad(chapters.length)}
+						{chapter.mine && <span class="cs-tag">My part</span>}
+					</p>
+					<h2 class="cs-chapter-title" id={`${chapter.id}-title`}>
+						{chapter.title}
+					</h2>
+					<p class="cs-chapter-intro">{chapter.intro}</p>
+				</header>
+
+				{chapter.decisions.map((decision) => (
+					<article
+						class="cs-decision"
+						id={decision.anchor}
+						aria-labelledby={`${decision.anchor}-title`}
+						data-kind={decision.kind}
+						data-layout={decision.layout}
+					>
+						<div class="cs-frame heading-panel cs-decision-text">
+							<div class="cs-decision-head">
+								<p class="label cs-decision-number">{decision.label}</p>
+								<h3 class="cs-decision-title" id={`${decision.anchor}-title`}>
+									{decision.title}
+								</h3>
+								{decision.answers && (
+									<p class="cs-answers">
+										<span class="label cs-answers-label">Answers</span>
+										{decision.answers.map((id) => (
+											<a class="label cs-badge cs-badge-link" href={`#problem-${id.toLowerCase()}`}>
+												{id}
+											</a>
+										))}
+									</p>
+								)}
+								{decision.audience && (
+									<ul class="cs-audience" role="list" aria-label="Who it's for">
+										{decision.audience.map((audience) => (
+											<li class="label cs-tag">{projectAudienceLabels[audience]}</li>
+										))}
+									</ul>
+								)}
+							</div>
+							<div class="cs-decision-body">
+								{decision.kind === 'flow' ? (
+									<div class="cs-flow-text">
+										{decision.text?.map((paragraph) => <p>{paragraph}</p>)}
+									</div>
+								) : (
+									<dl class="cs-points">
+										{[decision.problem, decision.choice, decision.why].map((point, index) => (
+											<div class="cs-point">
+												<dt class="label">{kinds[decision.kind].points![index]}</dt>
+												<dd>{point}</dd>
+											</div>
+										))}
+									</dl>
+								)}
+								{decision.sequence && (
+									<ol class="cs-sequence" aria-label="Steps in order">
+										{decision.sequence.map((step, index) => (
+											<li class="cs-sequence-step">
+												<span class="label cs-sequence-number">{pad(index + 1)}</span>
+												<span class="cs-sequence-label">{step.label}</span>
+												{step.text && <span class="cs-sequence-text">{step.text}</span>}
+											</li>
+										))}
+									</ol>
+								)}
+								{decision.callouts && (
+									<ul class="cs-callouts">
+										{decision.callouts.map((callout) => (
+											<li class="cs-callout">
+												<span class="label cs-callout-label">{callout.label}</span>
+												<span class="cs-callout-text">{callout.text}</span>
+											</li>
+										))}
+									</ul>
+								)}
+								{showConfirm && decision.confirm && (
+									<aside class="cs-confirm">
+										<p class="label">To confirm · local preview only</p>
+										<p>{decision.confirm}</p>
+									</aside>
+								)}
+							</div>
+							{decision.layout === 'spotlight' && (
+								<div class="cs-spotlight-media">
+									<ProjectPhoneFrames images={images} positions={decision.images} headingLevel={4} />
+								</div>
+							)}
+						</div>
+						{decision.layout === 'phones' && (
+							<div class="cs-frame cs-frames">
+								<ProjectPhoneFrames images={images} positions={decision.images} headingLevel={4} />
+							</div>
+						)}
+						{decision.layout === 'steps' && (
+							<div class="cs-frame cs-frames cs-steps" data-steps>
+								<ol class="cs-steps-bar" aria-label={`Screens in ${decision.label}`} hidden data-steps-bar>
+									{decision.images.map((position, index) => (
+										<li class="cs-steps-item">
+											<button type="button" class="cs-steps-tab" aria-pressed={index === 0 ? 'true' : 'false'} data-step={index}>
+												<span class="label cs-steps-number">{pad(index + 1)}</span>
+												<span class="cs-steps-name">{images[position - 1].heading}</span>
+											</button>
+										</li>
+									))}
+								</ol>
+								<div class="cs-steps-panels">
+									{decision.images.map((position, index) => (
+										<div class="cs-steps-panel" data-step-panel data-current={index === 0 ? '' : undefined}>
+											<ProjectImageFrame image={images[position - 1]} position={position} headingLevel={4} />
+										</div>
+									))}
+								</div>
+								<div class="cs-steps-nav" hidden data-steps-nav>
+									<button type="button" class="label cs-steps-move" data-steps-move="-1" disabled>
+										<span aria-hidden="true">←</span> Previous
+									</button>
+									<p class="label cs-steps-count" aria-live="polite" data-steps-count>
+										{`01 / ${pad(decision.images.length)}`}
+									</p>
+									<button type="button" class="label cs-steps-move" data-steps-move="1">
+										Next <span aria-hidden="true">→</span>
+									</button>
+								</div>
+							</div>
+						)}
+						{!decision.layout && (
+							<div class="cs-frame cs-frames" data-count={decision.images.length}>
+								{decision.images.map((position) => (
+									<ProjectImageFrame image={images[position - 1]} position={position} headingLevel={4} />
+								))}
+							</div>
+						)}
+					</article>
+				))}
+			</section>
+		))
+	}
+
+	{
+		showConfirm && caseStudy.confirm && (
+			<section class="cs-section" aria-labelledby="cs-confirm-title">
+				<div class="cs-frame heading-panel">
+					<aside class="cs-confirm">
+						<h2 class="label" id="cs-confirm-title">
+							Open questions · local preview only
+						</h2>
+						<ul>
+							{caseStudy.confirm.map((question) => (
+								<li>{question}</li>
+							))}
+						</ul>
+					</aside>
+				</div>
+			</section>
+		)
+	}
+</div>
+
+<script>
+	// Steps layout: one frame at a time. Without JavaScript the frames simply
+	// stack; with it, the step buttons and Previous / Next show one frame and hide
+	// the rest, which stay in place (stacked in one grid cell) for the viewer.
+	for (const steps of document.querySelectorAll<HTMLElement>('[data-steps]')) {
+		const tabs = [...steps.querySelectorAll<HTMLButtonElement>('[data-step]')];
+		const panels = [...steps.querySelectorAll<HTMLElement>('[data-step-panel]')];
+		const moves = [...steps.querySelectorAll<HTMLButtonElement>('[data-steps-move]')];
+		const count = steps.querySelector<HTMLElement>('[data-steps-count]')!;
+		const pad = (value: number) => String(value).padStart(2, '0');
+		let current = 0;
+
+		const show = (index: number) => {
+			current = Math.max(0, Math.min(panels.length - 1, index));
+			panels.forEach((panel, i) => panel.toggleAttribute('data-current', i === current));
+			tabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === current)));
+			const [previous, next] = moves;
+			const focused = document.activeElement;
+			previous.disabled = current === 0;
+			next.disabled = current === panels.length - 1;
+			// A disabled button drops focus, so hand it to the other one.
+			if (focused === previous && previous.disabled) next.focus();
+			if (focused === next && next.disabled) previous.focus();
+			count.textContent = `${pad(current + 1)} / ${pad(panels.length)}`;
+		};
+
+		tabs.forEach((tab, index) => tab.addEventListener('click', () => show(index)));
+		for (const move of moves) move.addEventListener('click', () => show(current + Number(move.dataset.stepsMove)));
+		for (const hidden of steps.querySelectorAll<HTMLElement>('[data-steps-bar], [data-steps-nav]')) hidden.hidden = false;
+		steps.dataset.ready = '';
+		show(0);
+	}
+</script>
+
+<style>
+	/* Every part: a full-width top border, then the same content column, side
+	   lines, and side padding as the rest of the page. */
+	.cs-section {
+		border-top: var(--border);
+	}
+
+	.cs-chapter {
+		scroll-margin-top: var(--nav-height);
+	}
+
+	.cs-frame {
+		max-width: var(--content-max);
+		margin-inline: auto;
+		padding: var(--space-10) var(--space-6);
+		border-inline: var(--border);
+	}
+
+	@media (min-width: 48rem) {
+		.cs-frame {
+			padding: var(--space-14) var(--space-10);
+		}
+	}
+
+	/* Lead line beside its content, like the summary. */
+	.cs-split {
+		display: grid;
+		gap: var(--space-10);
+	}
+
+	@media (min-width: 48rem) {
+		.cs-split {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			align-items: start;
+		}
+	}
+
+	.cs-lead {
+		font-family: var(--font-mono);
+		font-size: var(--text-lg);
+		font-stretch: normal;
+		font-weight: 500;
+		line-height: var(--text-lg-leading);
+		color: var(--muted);
+	}
+
+	.cs-prose {
+		display: grid;
+		gap: var(--space-4);
+		max-width: 40rem;
+		font-size: var(--text-base);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+
+	.cs-prose p:first-child {
+		font-size: var(--text-lg);
+		color: var(--ink);
+	}
+
+	/* Journey diagram: the chapters as connected steps. One column below 48rem,
+	   then a row, joined by a line through the step numbers. */
+	.cs-journey-wrap {
+		grid-column: 1 / -1;
+	}
+
+	.cs-journey-label {
+		margin-bottom: var(--space-4);
+		color: var(--muted);
+	}
+
+	.cs-journey {
+		display: grid;
+		gap: var(--space-3);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	@media (min-width: 48rem) {
+		.cs-journey {
+			grid-auto-flow: column;
+			grid-auto-columns: minmax(0, 1fr);
+			gap: var(--space-4);
+		}
+	}
+
+	.cs-step {
+		position: relative;
+	}
+
+	/* Connector to the next step: down on small screens, across from 48rem. */
+	.cs-step:not(:last-child)::after {
+		content: '';
+		position: absolute;
+		left: var(--space-6);
+		top: 100%;
+		width: 1px;
+		height: var(--space-3);
+		background: var(--line-strong);
+	}
+
+	@media (min-width: 48rem) {
+		.cs-step:not(:last-child)::after {
+			left: 100%;
+			top: calc(var(--space-4) + 0.75rem);
+			width: var(--space-4);
+			height: 1px;
+		}
+	}
+
+	.cs-step-link {
+		display: grid;
+		align-content: start;
+		gap: var(--space-1);
+		height: 100%;
+		padding: var(--space-4);
+		border: var(--border-strong);
+		background: var(--bg);
+		color: var(--ink);
+		text-decoration: none;
+		transition:
+			border-color var(--transition-default),
+			background-color var(--transition-default);
+	}
+
+	.cs-step[data-mine] .cs-step-link {
+		border-color: var(--project-fill, var(--accent));
+	}
+
+	@media (hover: hover) {
+		.cs-step-link:hover {
+			border-color: var(--project-fill, var(--accent));
+			background: var(--bg-raised);
+		}
+	}
+
+	.cs-step-number {
+		justify-self: start;
+		padding: var(--space-1) var(--space-2);
+		background: var(--invert-bg);
+		color: var(--invert-fg);
+		font-weight: 700;
+		line-height: 1rem;
+	}
+
+	.cs-step-name {
+		margin-top: var(--space-2);
+		font-family: var(--font-display);
+		font-size: var(--text-base);
+		line-height: var(--text-base-leading);
+		color: var(--ink-strong);
+	}
+
+	.cs-step-title {
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-leading);
+		color: var(--muted);
+	}
+
+	/* "My part" marker, in the project's accent. */
+	.cs-tag {
+		justify-self: start;
+		margin-top: var(--space-2);
+		padding: var(--space-1) var(--space-2);
+		border: 1px solid currentColor;
+		color: var(--project-text, var(--accent-ink));
+		line-height: 1rem;
+	}
+
+	.cs-chapter-label .cs-tag {
+		margin: 0 0 0 var(--space-3);
+	}
+
+	.cs-problems-intro {
+		max-width: 32rem;
+		margin-top: var(--space-4);
+		font-size: var(--text-base);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+
+	/* Problems: a numbered list with links to the decisions that answer them. */
+	.cs-problems {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.cs-problem {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: var(--space-4);
+		scroll-margin-top: var(--nav-height);
+	}
+
+	.cs-problem + .cs-problem {
+		margin-top: var(--space-6);
+		padding-top: var(--space-6);
+		border-top: var(--border);
+	}
+
+	.cs-badge {
+		align-self: start;
+		padding: var(--space-1) var(--space-2);
+		background: var(--invert-bg);
+		color: var(--invert-fg);
+		font-weight: 700;
+		line-height: 1rem;
+	}
+
+	.cs-problem-title {
+		font-family: var(--font-body);
+		font-size: var(--text-lg);
+		font-stretch: normal;
+		font-weight: 500;
+		line-height: var(--text-lg-leading);
+		color: var(--ink);
+	}
+
+	.cs-problem-text {
+		max-width: 40rem;
+		margin-top: var(--space-2);
+		font-size: var(--text-sm);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+
+	.cs-refs {
+		margin-top: var(--space-2);
+		color: var(--muted);
+	}
+
+	.cs-refs a,
+	.cs-badge-link {
+		text-underline-offset: 0.2em;
+	}
+
+	.cs-refs a {
+		color: var(--ink);
+	}
+
+	.cs-badge-link {
+		color: var(--invert-fg);
+		text-decoration: none;
+	}
+
+	@media (hover: hover) {
+		.cs-badge-link:hover {
+			text-decoration: underline;
+		}
+	}
+
+	/* Chapter opening. */
+	.cs-chapter-label {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		color: var(--muted);
+	}
+
+	.cs-chapter-title {
+		max-width: 48rem;
+		margin-top: var(--space-4);
+		font-size: var(--text-4xl);
+		font-weight: 500;
+		line-height: var(--leading-display-2);
+		letter-spacing: var(--tracking-display-2);
+		text-wrap: balance;
+	}
+
+	@media (min-width: 48rem) {
+		.cs-chapter-title {
+			font-size: var(--text-5xl);
+		}
+	}
+
+	.cs-chapter-intro {
+		max-width: 40rem;
+		margin-top: var(--space-4);
+		font-size: var(--text-lg);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
+	}
+
+	/* Decision text: number, title, and problem badges beside the three points and
+	   their callouts, from 64rem. */
+	.cs-decision {
+		scroll-margin-top: var(--nav-height);
+	}
+
+	.cs-decision-text {
+		display: grid;
+		gap: var(--space-8);
+		border-top: var(--border);
+	}
+
+	@media (min-width: 64rem) {
+		.cs-decision-text {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+			gap: var(--space-10);
+		}
+	}
+
+	.cs-decision-number {
+		color: var(--muted);
+	}
+
+	.cs-decision-title {
+		margin-top: var(--space-3);
+		font-size: var(--text-2xl);
+		font-weight: 500;
+		line-height: 1.2;
+		text-wrap: balance;
+	}
+
+	@media (min-width: 48rem) {
+		.cs-decision-title {
+			font-size: var(--text-3xl);
+		}
+	}
+
+	.cs-answers {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		margin-top: var(--space-4);
+	}
+
+	.cs-answers-label {
+		color: var(--muted);
+	}
+
+	.cs-points {
+		display: grid;
+		gap: var(--space-6);
+		margin: 0;
+	}
+
+	.cs-point dt {
+		color: var(--muted);
+	}
+
+	.cs-point dd {
+		max-width: 40rem;
+		margin: var(--space-2) 0 0;
+		font-size: var(--text-base);
+		line-height: var(--leading-relaxed);
+		color: var(--ink);
+		text-wrap: pretty;
+	}
+
+	/* A flow's paragraphs, in the same type as the three points. */
+	.cs-flow-text {
+		display: grid;
+		gap: var(--space-4);
+		max-width: 40rem;
+		font-size: var(--text-base);
+		line-height: var(--leading-relaxed);
+		color: var(--ink);
+		text-wrap: pretty;
+	}
+
+	/* Spotlight: one phone screen beside the text from 64rem, the title and the
+	   points stacked on the left. Below 64rem, the screen follows the text. */
+	@media (min-width: 64rem) {
+		.cs-decision[data-layout='spotlight'] .cs-decision-text {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+			grid-template-rows: auto 1fr;
+			column-gap: var(--space-14);
+			row-gap: var(--space-8);
+		}
+
+		.cs-decision[data-layout='spotlight'] .cs-spotlight-media {
+			grid-column: 2;
+			grid-row: 1 / span 2;
+		}
+	}
+
+	/* Who the decision serves: tags below the title. */
+	.cs-audience {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin: var(--space-4) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.cs-audience .cs-tag {
+		margin: 0;
+	}
+
+	/* Small process diagram: numbered steps joined by lines, stacked on small
+	   screens and in a row from 40rem. */
+	.cs-sequence {
+		display: grid;
+		gap: var(--space-3);
+		margin: var(--space-8) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	@media (min-width: 40rem) {
+		.cs-sequence {
+			grid-auto-flow: column;
+			grid-auto-columns: minmax(0, 1fr);
+		}
+	}
+
+	.cs-sequence-step {
+		position: relative;
+		display: grid;
+		align-content: start;
+		gap: var(--space-1);
+		padding: var(--space-3);
+		border: var(--border-strong);
+	}
+
+	.cs-sequence-step:not(:last-child)::after {
+		content: '';
+		position: absolute;
+		left: calc(var(--space) * 5);
+		top: 100%;
+		width: 1px;
+		height: var(--space-3);
+		background: var(--project-fill, var(--accent));
+	}
+
+	@media (min-width: 40rem) {
+		.cs-sequence-step:not(:last-child)::after {
+			left: 100%;
+			top: calc(var(--space-3) + 0.75rem);
+			width: var(--space-3);
+			height: 1px;
+		}
+	}
+
+	.cs-sequence-number {
+		justify-self: start;
+		padding: var(--space-1) var(--space-2);
+		background: var(--project-fill, var(--invert-bg));
+		color: var(--project-on-fill, var(--invert-fg));
+		font-weight: 700;
+		line-height: 1rem;
+	}
+
+	.cs-sequence-label {
+		margin-top: var(--space-1);
+		font-size: var(--text-sm);
+		font-weight: 500;
+		line-height: var(--text-sm-leading);
+		color: var(--ink);
+	}
+
+	.cs-sequence-text {
+		font-size: var(--text-sm);
+		line-height: var(--text-sm-leading);
+		color: var(--muted);
+	}
+
+	/* Details to look for: a rule in the project's accent on the left. */
+	.cs-callouts {
+		display: grid;
+		gap: var(--space-3);
+		margin: var(--space-8) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.cs-callout {
+		display: grid;
+		gap: var(--space-1);
+		max-width: 40rem;
+		padding: var(--space-3) var(--space-4);
+		border-left: 2px solid var(--project-fill, var(--accent));
+		background: var(--bg-sunken);
+	}
+
+	.cs-callout-label {
+		color: var(--muted);
+	}
+
+	.cs-callout-text {
+		font-size: var(--text-sm);
+		line-height: var(--leading-relaxed);
+		color: var(--ink);
+	}
+
+	/* Local development only: questions for the project's owner. */
+	.cs-confirm {
+		display: grid;
+		gap: var(--space-2);
+		max-width: 48rem;
+		margin-top: var(--space-6);
+		padding: var(--space-4);
+		border: 1px dashed var(--danger);
+		color: var(--ink);
+		font-size: var(--text-sm);
+		line-height: var(--leading-relaxed);
+	}
+
+	.cs-confirm .label {
+		color: var(--danger);
+	}
+
+	.cs-confirm ul {
+		display: grid;
+		gap: var(--space-2);
+		margin: 0;
+		padding-left: var(--space-4);
+	}
+
+	/* Screenshots: the images section's spacing. Two side by side from 64rem;
+	   with three, the first takes the full width. */
+	.cs-frames {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-6);
+		padding-block: var(--space-6);
+	}
+
+	@media (min-width: 48rem) {
+		.cs-frames {
+			gap: var(--space-10);
+			padding-block: var(--space-10);
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.cs-frames[data-count='2'],
+		.cs-frames[data-count='3'],
+		.cs-frames[data-count='4'] {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.cs-frames[data-count='3'] > :global(:first-child) {
+			grid-column: 1 / -1;
+		}
+	}
+	/* Steps: the frames of one flow, shown one at a time once the script runs.
+	   A row of numbered step buttons joined by a line above (numbers only below
+	   48rem, where the frame's caption names the screen), the frame, then
+	   Previous, the count, and Next. */
+	.cs-steps {
+		gap: var(--space-6);
+	}
+
+	.cs-steps-bar {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+		gap: var(--space-3);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	@media (min-width: 48rem) {
+		.cs-steps-bar {
+			gap: var(--space-4);
+		}
+	}
+
+	.cs-steps-item {
+		position: relative;
+	}
+
+	.cs-steps-item:not(:last-child)::after {
+		content: '';
+		position: absolute;
+		left: 100%;
+		top: 50%;
+		width: var(--space-3);
+		height: 1px;
+		background: var(--project-fill, var(--accent));
+	}
+
+	@media (min-width: 48rem) {
+		.cs-steps-item:not(:last-child)::after {
+			top: calc(var(--space-3) + 0.75rem);
+			width: var(--space-4);
+		}
+	}
+
+	.cs-steps-tab {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: start;
+		gap: var(--space-3);
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		padding: var(--space-3);
+		border: var(--border-strong);
+		background: var(--bg);
+		color: var(--muted);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+		touch-action: manipulation;
+		transition:
+			border-color var(--transition-default),
+			background-color var(--transition-default),
+			color var(--transition-default);
+	}
+
+	@media (hover: hover) {
+		.cs-steps-tab:hover {
+			border-color: var(--project-fill, var(--accent));
+			color: var(--ink);
+		}
+	}
+
+	.cs-steps-tab[aria-pressed='true'] {
+		border-color: var(--project-fill, var(--accent));
+		background: var(--bg-raised);
+		color: var(--ink-strong);
+	}
+
+	.cs-steps-number {
+		padding: var(--space-1) var(--space-2);
+		background: var(--line);
+		color: var(--ink);
+		font-weight: 700;
+		line-height: 1rem;
+		transition:
+			background-color var(--transition-default),
+			color var(--transition-default);
+	}
+
+	.cs-steps-tab[aria-pressed='true'] .cs-steps-number {
+		background: var(--project-fill, var(--invert-bg));
+		color: var(--project-on-fill, var(--invert-fg));
+	}
+
+	.cs-steps-name {
+		font-size: var(--text-sm);
+		line-height: 1.5rem;
+		text-wrap: balance;
+	}
+
+	/* Below 48rem: the number alone, centered; the name stays for screen readers. */
+	@media (max-width: 47.99rem) {
+		.cs-steps-tab {
+			grid-template-columns: auto;
+			justify-content: center;
+			min-height: 2.75rem;
+			padding: var(--space-2);
+		}
+
+		.cs-steps-name {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+	}
+
+	/* Without the script, the frames stack like any other group. */
+	.cs-steps-panels {
+		display: grid;
+		gap: var(--space-6);
+	}
+
+	.cs-steps[data-ready] .cs-steps-panels {
+		gap: 0;
+	}
+
+	.cs-steps[data-ready] .cs-steps-panel {
+		grid-area: 1 / 1;
+		min-width: 0;
+		visibility: hidden;
+		opacity: 0;
+		transition:
+			opacity var(--duration-200) var(--ease-out),
+			visibility var(--duration-200);
+	}
+
+	.cs-steps[data-ready] .cs-steps-panel[data-current] {
+		visibility: visible;
+		opacity: 1;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.cs-steps[data-ready] .cs-steps-panel {
+			transition: none;
+		}
+	}
+
+	.cs-steps-nav {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-4);
+	}
+
+	.cs-steps-count {
+		margin: 0;
+		color: var(--muted);
+	}
+
+	.cs-steps-move {
+		position: relative;
+		min-height: 2.75rem;
+		margin: 0;
+		padding: 0 var(--space-4);
+		border: var(--border-strong);
+		background: var(--bg);
+		color: var(--ink);
+		cursor: pointer;
+		touch-action: manipulation;
+		transition:
+			background-color var(--duration-invert) linear,
+			color var(--duration-invert) linear;
+	}
+
+	@media (hover: hover) {
+		.cs-steps-move:not(:disabled):hover {
+			background: var(--invert-bg);
+			color: var(--invert-fg);
+		}
+	}
+
+	.cs-steps-move:disabled {
+		color: var(--muted);
+		opacity: 0.5;
+		cursor: default;
+	}
+</style>

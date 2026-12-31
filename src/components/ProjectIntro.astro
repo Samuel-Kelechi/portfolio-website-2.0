@@ -25,7 +25,17 @@ const details = [
 <section class="project-intro" aria-labelledby="project-title">
 	<div class="project-intro-frame heading-panel">
 		{/* The logo is decorative here: the project name follows it as the heading. */}
-		<div class="project-intro-logo"><ProjectLogo project={project} /></div>
+		<div class="project-intro-logo">
+			{
+				project.logo?.background ? (
+					<span class="project-intro-logo-tile" style={`background: ${project.logo.background}`}>
+						<ProjectLogo project={project} />
+					</span>
+				) : (
+					<ProjectLogo project={project} />
+				)
+			}
+		</div>
 		<h1 class="project-title" id="project-title">{project.name}</h1>
 		<p class="project-description">{project.description}</p>
 
@@ -74,6 +84,15 @@ const details = [
 	.project-intro-logo {
 		display: grid;
 		justify-items: center;
+	}
+
+	/* A logo with its own tile color sits on a rounded square of that color. */
+	.project-intro-logo-tile {
+		display: grid;
+		place-items: center;
+		padding: var(--space-3);
+		border: var(--border-strong);
+		border-radius: var(--space-4);
 	}
 
 	@media (min-width: 48rem) {

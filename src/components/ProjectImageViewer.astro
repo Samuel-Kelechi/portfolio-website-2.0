@@ -25,7 +25,7 @@ const total = pad(images.length);
 		{
 			images.map((image, index) => (
 				<div class="viewer-toggle" data-viewer-toggle>
-					{image.comparison && <ProjectImageToggle index={index} />}
+					{image.comparison && <ProjectImageToggle index={index} comparison={image.comparison} />}
 				</div>
 			))
 		}

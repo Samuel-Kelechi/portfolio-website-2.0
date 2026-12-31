@@ -1,0 +1,184 @@
+---
+// Seasonal falling snow, homepage only (user request, 2026-12-30). TEMPORARY:
+// it shows through January 31, 2027 by the visitor's local date, then removes
+// itself; delete this component and its use in src/pages/index.astro after that.
+//
+// One fixed canvas behind the interface: it sits with the surface texture
+// (z-index -1, below every section), so the snow shows on the textured page
+// around and between the solid panels, never over content. It ignores the
+// pointer and is hidden from assistive technology.
+//
+// Lightweight: a few dozen dots drawn on a 2D canvas, one requestAnimationFrame
+// loop that the browser pauses in background tabs. With reduced motion, the
+// flakes are drawn once and stay still.
+//
+// Date cutoff: the canvas is hidden in the HTML. The script shows it only
+// before February 1, 2027 at 00:00 in the visitor's local time, and checks again
+// every frame, on a timer set for that moment, and whenever the tab becomes
+// visible, so a page left open across that midnight loses the snow then.
+---
+
+<canvas class="snow" aria-hidden="true" hidden data-snow></canvas>
+
+<script>
+	// Local midnight starting February 1, 2027 (months count from 0).
+	const SNOW_ENDS = new Date(2027, 1, 1).getTime();
+	// Longest delay setTimeout accepts; longer ones fire at once.
+	const MAX_TIMEOUT = 2_147_483_647;
+
+	const canvas = document.querySelector<HTMLCanvasElement>('[data-snow]');
+	const context = canvas?.getContext('2d');
+
+	if (canvas && context && Date.now() < SNOW_ENDS) {
+		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+		interface Flake {
+			x: number;
+			y: number;
+			radius: number;
+			speed: number;
+			sway: number;
+			phase: number;
+			alpha: number;
+		}
+
+		let flakes: Flake[] = [];
+		let width = 0;
+		let height = 0;
+		let color = '';
+		let frame = 0;
+		let last = 0;
+		let timer = 0;
+		let resizeTimer = 0;
+
+		const random = (min: number, max: number) => min + Math.random() * (max - min);
+
+		const makeFlake = (y = random(0, height)): Flake => ({
+			x: random(0, width),
+			y,
+			radius: random(0.8, 2.2),
+			speed: random(14, 36), // px per second
+			sway: random(8, 22), // px either side
+			phase: random(0, Math.PI * 2),
+			alpha: random(0.45, 1),
+		});
+
+		// Sparse: about one flake per 26,000 px² of viewport, 14 to 60 in all.
+		const setSize = () => {
+			const ratio = Math.min(window.devicePixelRatio || 1, 2);
+			width = window.innerWidth;
+			height = window.innerHeight;
+			canvas.width = Math.round(width * ratio);
+			canvas.height = Math.round(height * ratio);
+			context.setTransform(ratio, 0, 0, ratio, 0, 0);
+			const count = Math.max(14, Math.min(60, Math.round((width * height) / 26000)));
+			flakes = Array.from({ length: count }, () => makeFlake());
+		};
+
+		// The canvas's CSS color follows the theme (--faint), so read it back.
+		const readColor = () => {
+			color = getComputedStyle(canvas).color;
+		};
+
+		const draw = (time: number) => {
+			context.clearRect(0, 0, width, height);
+			context.fillStyle = color;
+			for (const flake of flakes) {
+				context.globalAlpha = flake.alpha;
+				context.beginPath();
+				context.arc(flake.x + Math.sin(time / 1000 + flake.phase) * flake.sway, flake.y, flake.radius, 0, Math.PI * 2);
+				context.fill();
+			}
+			context.globalAlpha = 1;
+		};
+
+		const step = (time: number) => {
+			if (Date.now() >= SNOW_ENDS) return stop();
+			// Long gaps (a background tab) don't make the flakes jump.
+			const seconds = Math.min((time - (last || time)) / 1000, 0.1);
+			last = time;
+			for (const flake of flakes) {
+				flake.y += flake.speed * seconds;
+				if (flake.y - flake.radius > height) Object.assign(flake, makeFlake(-flake.radius * 2));
+			}
+			draw(time);
+			frame = requestAnimationFrame(step);
+		};
+
+		const start = () => {
+			cancelAnimationFrame(frame);
+			last = 0;
+			if (reducedMotion.matches) draw(0);
+			else frame = requestAnimationFrame(step);
+		};
+
+		const onResize = () => {
+			clearTimeout(resizeTimer);
+			resizeTimer = window.setTimeout(() => {
+				setSize();
+				start();
+			}, 150);
+		};
+
+		const onVisible = () => {
+			if (Date.now() >= SNOW_ENDS) stop();
+		};
+
+		// Theme switches change --faint; pick up the new color (still flakes are redrawn).
+		const refreshColor = () => {
+			readColor();
+			if (reducedMotion.matches) draw(0);
+		};
+		const themeObserver = new MutationObserver(refreshColor);
+		const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
+
+		// Wake at the cutoff, in steps when it's further away than setTimeout allows.
+		const scheduleStop = () => {
+			const remaining = SNOW_ENDS - Date.now();
+			if (remaining <= 0) return stop();
+			timer = window.setTimeout(scheduleStop, Math.min(remaining, MAX_TIMEOUT));
+		};
+
+		function stop() {
+			cancelAnimationFrame(frame);
+			clearTimeout(timer);
+			clearTimeout(resizeTimer);
+			window.removeEventListener('resize', onResize);
+			document.removeEventListener('visibilitychange', onVisible);
+			reducedMotion.removeEventListener('change', start);
+			darkScheme.removeEventListener('change', refreshColor);
+			themeObserver.disconnect();
+			canvas?.remove();
+		}
+
+		canvas.hidden = false;
+		readColor();
+		setSize();
+		start();
+		scheduleStop();
+		window.addEventListener('resize', onResize);
+		document.addEventListener('visibilitychange', onVisible);
+		reducedMotion.addEventListener('change', start);
+		darkScheme.addEventListener('change', refreshColor);
+		themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+	} else {
+		canvas?.remove();
+	}
+</script>
+
+<style>
+	/* Full-viewport layer with the surface texture, behind every section. */
+	.snow {
+		position: fixed;
+		inset: 0;
+		z-index: -1;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+		color: var(--faint);
+	}
+
+	.snow[hidden] {
+		display: none;
+	}
+</style>

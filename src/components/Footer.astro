@@ -4,8 +4,9 @@
 // name, a supporting line, social icons, and the email; then Navigation and
 // Projects lists.
 //
-// Social icons show without links until the profile URLs are supplied (see
-// src/data/contact.ts). Project names are the placeholders from projects.ts.
+// Social icons link to the profiles in src/data/contact.ts, in a new tab. The
+// icons are decorative: each link's label names the profile. Project names and
+// order come from projects.ts.
 import { CONTACT_EMAIL, CONTACT_MAILTO, socialProfiles } from '../data/contact';
 import { projects, projectHref } from '../data/projects';
 
@@ -30,18 +31,20 @@ const navigation = [
 						socialProfiles.map((profile) => {
 							const icons = (
 								<>
-									<img class:list={[{ 'icon-light': profile.icon.dark, 'icon-mono': profile.icon.mono }]} src={profile.icon.light} alt={profile.name} width={profile.icon.width} height={profile.icon.height} loading="lazy" decoding="async" />
-									{profile.icon.dark && <img class="icon-dark" src={profile.icon.dark} alt={profile.name} width={profile.icon.width} height={profile.icon.height} loading="lazy" decoding="async" />}
+									<img class:list={[{ 'icon-light': profile.icon.dark, 'icon-mono': profile.icon.mono }]} src={profile.icon.light} alt="" width={profile.icon.width} height={profile.icon.height} loading="lazy" decoding="async" />
+									{profile.icon.dark && <img class="icon-dark" src={profile.icon.dark} alt="" width={profile.icon.width} height={profile.icon.height} loading="lazy" decoding="async" />}
 								</>
 							);
 							return (
 								<li>
 									{profile.href ? (
-										<a class="footer-social-link" href={profile.href} rel="me noopener" target="_blank">
+										<a class="footer-social-link" href={profile.href} rel="me noopener noreferrer" target="_blank" aria-label={`${profile.name} (opens in a new tab)`}>
 											{icons}
 										</a>
 									) : (
-										<span class="footer-social-icon">{icons}</span>
+										<span class="footer-social-icon" role="img" aria-label={profile.name}>
+											{icons}
+										</span>
 									)}
 								</li>
 							);
@@ -201,7 +204,7 @@ const navigation = [
 		}
 	}
 
-	/* Brands without black and white files (Substack, Facebook): the shape in
+	/* Brands without black and white files (Substack): the shape in
 	   black on light and white on dark, to match the others. */
 	.icon-mono {
 		filter: brightness(0);

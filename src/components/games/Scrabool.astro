@@ -51,7 +51,8 @@ const legend: Bonus[] = ['DL', 'TL', 'DW', 'TW'];
 			</ol>
 			<p class="sc-text">
 				Tap a rack tile, then a square. Tap a placed tile to move it or take it back. With a keyboard, type letters on
-				the board and press Enter to submit.
+				the board and press Enter to submit. You can shuffle or drag your rack tiles into any order at any time, even
+				while the computer is thinking.
 			</p>
 			<div class="sc-start-actions">
 				<Button data-start-match disabled>Start match</Button>
@@ -450,6 +451,9 @@ const legend: Bonus[] = ['DL', 'TL', 'DW', 'TW'];
 		const points = (n: number) => `${n} ${Math.abs(n) === 1 ? 'point' : 'points'}`;
 		const tileName = (t: Tile) => (isBlank(t) ? 'Blank tile, 0 points' : `${t.letter}, ${points(t.value)}`);
 		const yourTurn = () => match !== null && !match.over && !paused && match.turn === 'you';
+		// The rack can be arranged (shuffled, dragged, swapped) on either player's turn,
+		// while a match is on and not paused. That never touches the board or the turn.
+		const rackLive = () => match !== null && !match.over && !paused;
 		const timeLeft = () => (paused ? remaining : Math.max(0, deadline - Date.now()));
 		const pendingIds = () => new Set([...pending.values()].map((p) => p.tile.id));
 		const placements = (): Placement[] => [...pending].map(([index, p]) => ({ index, tile: p.tile, letter: p.letter }));
@@ -533,7 +537,8 @@ const legend: Bonus[] = ['DL', 'TL', 'DW', 'TW'];
 				slot.toggleAttribute('data-blank', Boolean(show && isBlank(tile)));
 				const isSelected = show && ((exchangeMode && exchangeSel.has(tile.id)) || (!exchangeMode && selected?.kind === 'rack' && selected.id === tile.id));
 				slot.setAttribute('aria-pressed', String(Boolean(isSelected)));
-				slot.disabled = !yourTurn() || (!show && !(selected?.kind === 'board'));
+				// Tiles can be arranged on either turn; an empty slot only takes back a picked-up board tile.
+				slot.disabled = !rackLive() || (!show && !(yourTurn() && selected?.kind === 'board'));
 				slot.setAttribute(
 					'aria-label',
 					show
@@ -572,7 +577,7 @@ const legend: Bonus[] = ['DL', 'TL', 'DW', 'TW'];
 			// Controls
 			submit.disabled = !you || pending.size === 0;
 			recall.disabled = !you || pending.size === 0;
-			shuffleButton.disabled = !you;
+			shuffleButton.disabled = !rackLive();
 			exchangeButton.disabled = !you || !match.canExchange(1);
 			passButton.disabled = !you;
 			$('[data-controls]').hidden = exchangeMode;
@@ -583,7 +588,9 @@ const legend: Bonus[] = ['DL', 'TL', 'DW', 'TW'];
 				? `Choose tiles to swap (${match.bag.length} in the bag)`
 				: you
 					? 'Choose a tile, then a square'
-					: 'Wait for your turn';
+					: rackLive()
+						? 'Arrange your tiles while you wait'
+						: 'Wait for your turn';
 
 			// Preview of the play
 			preview.dataset.state = '';
@@ -921,7 +928,7 @@ const legend: Bonus[] = ['DL', 'TL', 'DW', 'TW'];
 		}
 
 		function activateSlot(n: number) {
-			if (!yourTurn()) return;
+			if (!rackLive()) return;
 			const tile = rackOrder[n];
 			const onBoard = tile && pendingIds().has(tile.id);
 			if (exchangeMode) {
@@ -931,7 +938,7 @@ const legend: Bonus[] = ['DL', 'TL', 'DW', 'TW'];
 				render();
 				return;
 			}
-			if (selected?.kind === 'board') {
+			if (selected?.kind === 'board' && yourTurn()) {
 				// Take the picked-up tile back to the rack.
 				const index = selected.index;
 				const letter = pending.get(index)!.letter;
@@ -952,9 +959,22 @@ const legend: Bonus[] = ['DL', 'TL', 'DW', 'TW'];
 				}
 			} else {
 				selected = { kind: 'rack', id: tile.id };
-				say(`${tileName(tile)} selected. Choose a square.`);
+				say(`${tileName(tile)} selected. ${yourTurn() ? 'Choose a square.' : 'Choose another tile to swap it with.'}`);
 			}
 			render();
+		}
+
+		/** Moves a rack tile to another position (the tiles between shift along). Never touches the board or the turn. */
+		function moveRackTile(id: number, to: number) {
+			const from = rackOrder.findIndex((t) => t.id === id);
+			if (from < 0) return false;
+			const target = Math.max(0, Math.min(rackOrder.length - 1, to));
+			if (target === from) return false;
+			const [tile] = rackOrder.splice(from, 1);
+			rackOrder.splice(target, 0, tile);
+			selected = null;
+			render();
+			return true;
 		}
 
 		function recallAll() {
@@ -1141,15 +1161,92 @@ const legend: Bonus[] = ['DL', 'TL', 'DW', 'TW'];
 		});
 
 		slots.forEach((slot, n) => {
-			slot.addEventListener('click', () => activateSlot(n));
+			slot.addEventListener('click', () => {
+				// A drag ends with a click on the slot it started from; it's already been handled.
+				if (dragEnded) return;
+				activateSlot(n);
+			});
 			slot.addEventListener('keydown', (event) => {
 				const to = event.key === 'ArrowRight' ? n + 1 : event.key === 'ArrowLeft' ? n - 1 : -1;
-				if (to >= 0 && to < slots.length) {
-					event.preventDefault();
-					slots[to].focus();
+				if (to < 0 || to >= slots.length) return;
+				event.preventDefault();
+				// Shift + arrow moves the tile itself one place along the rack.
+				const tile = rackOrder[n];
+				if (event.shiftKey && tile && !exchangeMode && rackLive() && !pendingIds().has(tile.id) && to < rackOrder.length) {
+					if (moveRackTile(tile.id, to)) say(`${isBlank(tile) ? 'Blank' : tile.letter} moved to place ${to + 1} of ${rackOrder.length}.`);
 				}
+				slots[to].focus();
 			});
+			slot.addEventListener('pointerdown', (event) => startDrag(event, n));
 		});
+
+		// ---------- Dragging rack tiles ----------
+		// Pointer events, so it works with a mouse, a pen or a finger. A tile follows
+		// the pointer once it has moved a few pixels; dropping it on another slot
+		// moves it there. Allowed on either turn, like Shuffle.
+
+		let drag: { id: number; pointer: number; x: number; y: number; from: HTMLElement; ghost: HTMLElement | null; target: number } | null = null;
+		let dragEnded = false;
+
+		function startDrag(event: PointerEvent, n: number) {
+			if (drag || event.button !== 0 || !rackLive() || exchangeMode) return;
+			const tile = rackOrder[n];
+			if (!tile || pendingIds().has(tile.id)) return;
+			drag = { id: tile.id, pointer: event.pointerId, x: event.clientX, y: event.clientY, from: slots[n], ghost: null, target: n };
+		}
+
+		function slotAt(x: number, y: number) {
+			const slot = document.elementFromPoint(x, y)?.closest<HTMLButtonElement>('[data-slot]');
+			return slot && slots.includes(slot) ? slots.indexOf(slot) : -1;
+		}
+
+		function clearDrag() {
+			drag?.ghost?.remove();
+			drag?.from.removeAttribute('data-dragging');
+			slots.forEach((s) => s.removeAttribute('data-drop-target'));
+			drag = null;
+		}
+
+		document.addEventListener('pointermove', (event) => {
+			if (!drag || event.pointerId !== drag.pointer) return;
+			if (!drag.ghost) {
+				if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
+				if (!rackLive()) return clearDrag();
+				const box = drag.from.getBoundingClientRect();
+				const ghost = document.createElement('div');
+				ghost.className = 'sc-ghost';
+				ghost.setAttribute('aria-hidden', 'true');
+				ghost.style.width = `${box.width}px`;
+				ghost.style.height = `${box.height}px`;
+				ghost.style.setProperty('--cell', `${box.width}px`);
+				ghost.toggleAttribute('data-blank', drag.from.hasAttribute('data-blank'));
+				ghost.append(drag.from.querySelector('.sc-tile')!.cloneNode(true));
+				root.append(ghost);
+				drag.ghost = ghost;
+				drag.from.setAttribute('data-dragging', '');
+				selected = null;
+				render();
+			}
+			drag.ghost.style.transform = `translate(${event.clientX - drag.ghost.offsetWidth / 2}px, ${event.clientY - drag.ghost.offsetHeight / 2}px)`;
+			const over = slotAt(event.clientX, event.clientY);
+			drag.target = over;
+			slots.forEach((s, i) => s.toggleAttribute('data-drop-target', i === over && s !== drag!.from));
+		});
+
+		const endDrag = (event: PointerEvent, drop: boolean) => {
+			if (!drag || event.pointerId !== drag.pointer) return;
+			const { id, ghost, target } = drag;
+			clearDrag();
+			if (!ghost) return;
+			// Swallow the click that follows on the slot the drag started from.
+			dragEnded = true;
+			window.setTimeout(() => (dragEnded = false), 0);
+			if (!drop || target < 0 || !rackLive()) return;
+			const tile = rackTile(id);
+			if (moveRackTile(id, target)) say(`${isBlank(tile) ? 'Blank' : tile.letter} moved to place ${rackOrder.indexOf(tile) + 1} of ${rackOrder.length}.`);
+		};
+		document.addEventListener('pointerup', (event) => endDrag(event, true));
+		document.addEventListener('pointercancel', (event) => endDrag(event, false));
 
 		submit.addEventListener('click', submitPlay);
 		recall.addEventListener('click', () => {
@@ -1157,6 +1254,7 @@ const legend: Bonus[] = ['DL', 'TL', 'DW', 'TW'];
 			say('All your tiles are back on your rack.');
 		});
 		shuffleButton.addEventListener('click', () => {
+			if (!rackLive()) return;
 			const used = pendingIds();
 			const free = shuffle(rackOrder.filter((t) => !used.has(t.id)));
 			rackOrder = rackOrder.map((t) => (used.has(t.id) ? t : free.shift()!));
@@ -2091,6 +2189,35 @@ const legend: Bonus[] = ['DL', 'TL', 'DW', 'TW'];
 	.sc-slot[data-state='tile'] {
 		border-color: transparent;
 		background: transparent;
+		/* Tiles can be dragged along the rack, so a touch on one doesn't scroll the page. */
+		touch-action: none;
+	}
+
+	.sc-slot[data-state='tile']:not(:disabled) {
+		cursor: grab;
+	}
+
+	/* Dragging a rack tile: its slot keeps a faint copy, and the slot it would land on is outlined. */
+	.sc-slot[data-dragging] :global(.sc-tile) {
+		opacity: 0.3;
+	}
+
+	.sc-slot[data-drop-target] {
+		outline: 2px dashed var(--accent-ink);
+		outline-offset: 2px;
+	}
+
+	.sc :global(.sc-ghost) {
+		position: fixed;
+		top: 0;
+		left: 0;
+		z-index: 40;
+		pointer-events: none;
+		cursor: grabbing;
+	}
+
+	.sc :global(.sc-ghost .sc-tile) {
+		box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
 	}
 
 	.sc-slot[aria-pressed='true'] :global(.sc-tile) {

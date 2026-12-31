@@ -1,24 +1,26 @@
 ---
-// Old / New switch for a comparison image. The frame and the larger viewer each
+// Old / New switch for a comparison image (or two other views, with `labels`). The frame and the larger viewer each
 // render one for the same image; both, and the pictures in
 // ProjectImageVersions.astro, are matched by the image's index, so they always
 // show the same version.
 //
 // Buttons rather than radios: the arrow keys change images in the viewer.
-import { comparisonVersions } from '../data/projects';
+import { comparisonOptions, type ProjectImage } from '../data/projects';
 
 interface Props {
 	/** The image's index in the project's list, from 0. */
 	index: number;
+	comparison: NonNullable<ProjectImage['comparison']>;
 }
 
-const { index } = Astro.props;
+const { index, comparison } = Astro.props;
+const shown = comparison.shownFirst ?? 'new';
 ---
 
-<div class="version-toggle" role="group" aria-label="Product version" data-version-toggle={index}>
+<div class="version-toggle" role="group" aria-label={comparison.toggleLabel ?? 'Product version'} data-version-toggle={index}>
 	{
-		comparisonVersions.map(({ key, label }) => (
-			<button type="button" class="label version-option" aria-pressed={key === 'new' ? 'true' : 'false'} data-version-option={key}>
+		comparisonOptions(comparison).map(({ key, label }) => (
+			<button type="button" class="label version-option" aria-pressed={key === shown ? 'true' : 'false'} data-version-option={key}>
 				{label}
 			</button>
 		))

@@ -4,7 +4,7 @@
 // always take up space, so switching never changes the size. Without a file, a
 // labeled placeholder.
 import ProjectImagePlaceholder from './ProjectImagePlaceholder.astro';
-import { comparisonVersions, type ProjectImage } from '../data/projects';
+import { comparisonOptions, type ProjectImage } from '../data/projects';
 
 interface Props {
 	image: ProjectImage;
@@ -19,8 +19,8 @@ const { comparison } = image;
 
 {
 	comparison ? (
-		<div class="versions" data-versions={index} data-version="new">
-			{comparisonVersions.map(({ key, label }) => {
+		<div class="versions" data-versions={index} data-version={comparison.shownFirst ?? 'new'}>
+			{comparisonOptions(comparison).map(({ key, label }) => {
 				const { src, alt } = comparison[key];
 				return (
 					<div class:list={['version', `version-${key}`]}>

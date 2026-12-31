@@ -1,5 +1,5 @@
 // Easy Teasy's rules, with no DOM code, so they can be checked on their own.
-// (Files keep the game's first name, the-nine, matching its URL.)
+// (Files keep the game's first name, the-nine; its URL is /playground/easy-teasy/.)
 //
 // - Four lives. A wrong answer costs one; the streak carries on until the
 //   last life is lost and the run ends, which resets it.

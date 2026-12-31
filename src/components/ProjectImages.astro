@@ -1,25 +1,53 @@
 ---
 // A project's screenshots, in order, each in its own frame. The list comes from
 // `images` in src/data/projects.ts; numbers follow the order of the list. The
-// frames share one larger viewer.
+// frames share one larger viewer. With `frames`, only that many images from the
+// start of the list are framed here; a case study frames the rest further down
+// the page, and the viewer still holds them all, in the same order.
+//
+// With the project's `imageGroup`, the framed images are one group under a title
+// and a sentence or two, and with its 'phones' layout they're framed as phone
+// screens (ProjectPhoneFrames.astro).
 import ProjectImageFrame from './ProjectImageFrame.astro';
 import ProjectImageViewer from './ProjectImageViewer.astro';
+import ProjectPhoneFrames from './ProjectPhoneFrames.astro';
 import type { Project } from '../data/projects';
 
 interface Props {
 	project: Project;
+	/** How many images from the start of the list to frame here. All by default. */
+	frames?: number;
 }
 
-const { images } = Astro.props.project;
+const { project, frames } = Astro.props;
+const { images, imageGroup: group } = project;
+const framed = images.slice(0, frames ?? images.length);
+const positions = framed.map((_, index) => index + 1);
 ---
 
 {
 	images.length > 0 && (
-		<section class="project-images" aria-label="Project images">
+		<section
+			class="project-images"
+			aria-label={group ? undefined : 'Project images'}
+			aria-labelledby={group ? 'project-images-title' : undefined}
+		>
 			<div class="project-images-frame">
-				{images.map((image, index) => (
-					<ProjectImageFrame image={image} position={index + 1} />
-				))}
+				{group && (
+					<header class="project-images-head">
+						<h2 class="project-images-title" id="project-images-title">
+							{group.title}
+						</h2>
+						<p class="project-images-text">{group.text}</p>
+					</header>
+				)}
+				{group?.layout === 'phones' ? (
+					<ProjectPhoneFrames images={images} positions={positions} headingLevel={3} />
+				) : (
+					framed.map((image, index) => (
+						<ProjectImageFrame image={image} position={index + 1} headingLevel={group ? 3 : 2} />
+					))
+				)}
 			</div>
 			<ProjectImageViewer images={images} />
 		</section>
@@ -48,5 +76,40 @@ const { images } = Astro.props.project;
 			gap: var(--space-10);
 			padding: var(--space-10);
 		}
+	}
+
+	/* Group title beside its text from 48rem, like the case study's leads. */
+	.project-images-head {
+		display: grid;
+		gap: var(--space-4);
+	}
+
+	@media (min-width: 48rem) {
+		.project-images-head {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: var(--space-10);
+			align-items: start;
+		}
+	}
+
+	.project-images-title {
+		font-size: var(--text-2xl);
+		font-weight: 500;
+		line-height: 1.2;
+		text-wrap: balance;
+	}
+
+	@media (min-width: 48rem) {
+		.project-images-title {
+			font-size: var(--text-3xl);
+		}
+	}
+
+	.project-images-text {
+		max-width: 40rem;
+		font-size: var(--text-base);
+		line-height: var(--leading-relaxed);
+		color: var(--muted);
+		text-wrap: pretty;
 	}
 </style>

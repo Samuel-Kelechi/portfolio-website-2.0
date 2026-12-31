@@ -2,10 +2,11 @@
 // "Get to know me" section (#about), split into four anchored parts:
 // #background (the heading, the user's introduction, the 02 / Background bar,
 // the user's background copy, and their portrait), #approach, #principles, and
-// #away-from-career. Approach shows the user's five-step product cycle and
-// Principles their six principles as flip cards. Away from career is a
-// placeholder until the user supplies it (see docs/CONTENT_INVENTORY.md).
+// #away-from-career. Approach shows the user's five-step product cycle,
+// Principles their six principles as flip cards, and Away from career the
+// user's photo gallery (AwayFromCareer.astro, data in src/data/away.ts).
 // Use only copy the user has given; don't invent personal details.
+import AwayFromCareer from './AwayFromCareer.astro';
 import SectionBar from './SectionBar.astro';
 
 // Approach: the user's five-step product cycle. Icons are original inline SVG
@@ -95,10 +96,6 @@ const principles = [
 		aside: "If I break it, I fix it. If I didn't break it, let's investigate it.",
 		color: 'mint',
 	},
-];
-
-const parts = [
-	{ id: 'away-from-career', number: '05', title: 'Away from career' },
 ];
 ---
 
@@ -256,18 +253,11 @@ const parts = [
 			</div>
 		</div>
 
-		{
-			parts.map((part) => (
-				<div class="about-part about-details" id={part.id}>
-					<SectionBar as="h3" id={`${part.id}-title`} number={part.number} title={part.title} />
-					<div class="about-body">
-						<p class="about-note">
-							<span class="label about-tag">Placeholder</span> {part.title} details coming soon.
-						</p>
-					</div>
-				</div>
-			))
-		}
+		<!-- Away from career: the user's photos as a wall of captioned prints. -->
+		<div class="about-part about-details" id="away-from-career">
+			<SectionBar as="h3" id="away-from-career-title" number="05" title="Away from career" hint="The rest of me" />
+			<AwayFromCareer />
+		</div>
 	</div>
 </section>
 
@@ -340,17 +330,6 @@ const parts = [
 	/* The label bar sits mid-section, so it needs its own top border. */
 	.about-details {
 		border-top: var(--border);
-	}
-
-	/* Marks the placeholder parts clearly, without relying on color. */
-	.about-tag {
-		display: inline-block;
-		margin-right: var(--space-2);
-		padding: 0 var(--space-2);
-		border: var(--border);
-		background: var(--bg-sunken);
-		font-size: var(--label-size);
-		vertical-align: middle;
 	}
 
 	/* Background: text first, portrait below; side by side from 64rem, text slightly wider. */
@@ -731,13 +710,6 @@ const parts = [
 		border: 0;
 		background: none;
 		cursor: pointer;
-	}
-
-	.about-note {
-		max-width: 36rem;
-		font-size: var(--text-lg);
-		line-height: var(--leading-relaxed);
-		color: var(--muted);
 	}
 </style>
 

@@ -13,6 +13,14 @@ interface Props {
 }
 
 const { title, description, noindex = false, textured = false } = Astro.props;
+
+// The page's canonical address: its own path, which the routes build from each
+// project's and game's slug, with the trailing slash the built pages use. Old
+// addresses redirect here (src/pages/[redirects].ts). The domain is still TBD, so
+// without `site` in astro.config.mjs the link is the path alone; once it's set,
+// the link becomes a full URL.
+const canonicalPath = Astro.url.pathname.replace(/\/?$/, '/');
+const canonical = Astro.site ? new URL(canonicalPath, Astro.site).href : canonicalPath;
 ---
 
 <!doctype html>
@@ -24,6 +32,7 @@ const { title, description, noindex = false, textured = false } = Astro.props;
 		<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)" />
 		{description && <meta name="description" content={description} />}
 		{noindex && <meta name="robots" content="noindex, nofollow" />}
+		<link rel="canonical" href={canonical} />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<link rel="icon" href="/favicon.ico" />
 		<title>{title}</title>

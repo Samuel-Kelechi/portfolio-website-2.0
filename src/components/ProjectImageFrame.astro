@@ -2,7 +2,9 @@
 // Frame for one project screenshot: an outer border with corner dots, optional
 // text above the image, the image inside an inner border, then its number beside
 // a short heading and caption. Without a src it shows a labeled placeholder. A
-// comparison image also has an Old / New toggle above it, at the right.
+// comparison image also has an Old / New toggle above it, at the right. With
+// shape="phone", the image keeps a phone screen's proportions instead of the
+// 16:9 space reserved while loading, and isn't capped in height.
 //
 // Clicking the image or placeholder opens it in ProjectImageViewer.astro, which
 // ProjectImages.astro adds once for all the frames.
@@ -14,18 +16,23 @@ interface Props {
 	image: ProjectImage;
 	/** Position in the project's image list, from 1. Shown as "01", "02"... */
 	position: number;
+	/** Level of the image's heading. 2 by default; deeper inside a case study. */
+	headingLevel?: 2 | 3 | 4;
+	/** "phone" for a phone screenshot, in ProjectPhoneFrames.astro. */
+	shape?: 'phone';
 }
 
-const { image, position } = Astro.props;
+const { image, position, headingLevel = 2, shape } = Astro.props;
 const number = String(position).padStart(2, '0');
+const Heading = `h${headingLevel}` as 'h2' | 'h3' | 'h4';
 ---
 
-<figure class="frame">
+<figure class="frame" data-shape={shape}>
 	{
 		image.comparison ? (
 			<div class="frame-top">
 				{image.note && <p class="label frame-note">{image.note}</p>}
-				<ProjectImageToggle index={position - 1} />
+				<ProjectImageToggle index={position - 1} comparison={image.comparison} />
 			</div>
 		) : (
 			image.note && <p class="label frame-note">{image.note}</p>
@@ -48,7 +55,7 @@ const number = String(position).padStart(2, '0');
 	<figcaption class="frame-caption">
 		<span class="label frame-number">{number}</span>
 		<div class="frame-text">
-			<h2 class="frame-heading">{image.heading}</h2>
+			<Heading class="frame-heading">{image.heading}</Heading>
 			<p class="frame-description">{image.caption}</p>
 		</div>
 	</figcaption>
@@ -143,6 +150,13 @@ const number = String(position).padStart(2, '0');
 		max-height: 60rem;
 		aspect-ratio: auto 16 / 9;
 		object-fit: contain;
+	}
+
+	/* Phone screenshots: the frame is as narrow as its column, so the image is
+	   shown whole at full width. 9:19.5 is a modern phone screen's shape. */
+	.frame[data-shape='phone'] .frame-image :global(img) {
+		max-height: none;
+		aspect-ratio: auto 9 / 19.5;
 	}
 
 	/* Hover, for every image: the outer border takes the accent color and the image

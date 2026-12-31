@@ -9,7 +9,16 @@
  */
 
 export interface Game {
+	/**
+	 * The page's one canonical URL segment, /playground/<slug>/, from the game's
+	 * current title: lowercase, words joined by hyphens. Its page must be
+	 * src/pages/playground/<slug>.astro (or <slug>/index.astro); GamePage.astro
+	 * fails the build otherwise. When a game is renamed, change the slug, rename the
+	 * page, and move the old value to `formerSlugs`.
+	 */
 	slug: string;
+	/** Earlier slugs, each redirected permanently (301) to the current URL. */
+	formerSlugs?: string[];
 	title: string;
 	/** One or two sentences for the Playground card and the page description. */
 	summary: string;
@@ -21,7 +30,8 @@ export interface Game {
 
 export const games: Game[] = [
 	{
-		slug: 'the-nine',
+		slug: 'easy-teasy',
+		formerSlugs: ['the-nine'],
 		title: 'Easy Teasy',
 		summary: 'Twenty numbered tiles, each hiding a brain teaser. Answer well to build a streak, but you only have four lives.',
 		facts: ['20 tiles', '4 lives', 'Brain teasers'],

@@ -55,8 +55,11 @@ This work can begin earlier, alongside setup.
 
 ## Phase 6: Review and launch
 
-- [ ] Replace or remove the placeholder project strip below the hero
-- [ ] Replace the placeholder lineup cards in `src/data/projects.ts` and the placeholder pages at `/projects/project-01` to `/projects/project-08` with real projects, or remove them
+- [x] Replace or remove the placeholder project strip below the hero (removed 2026-12-30)
+- [ ] After January 31, 2027, delete the seasonal snow (`src/components/Snow.astro` and its line in `src/pages/index.astro`); it already stops showing on February 1
+- [x] Replace or remove the placeholder lineup cards and pages (Projects 04 and 08 removed, and the rest renumbered 01–06, 2026-12-30)
+- [x] Replace the Away from career placeholder (the user's photo gallery, 2026-12-30)
+- [ ] Answer each project's open questions, then set `isPlaceholder` to `false`
 - [ ] Check content accuracy, links, and permission to show client work
 - [ ] Check accessibility, performance, and major browsers
 - [ ] Check page metadata and social previews

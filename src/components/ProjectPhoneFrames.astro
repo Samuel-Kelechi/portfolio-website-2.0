@@ -1,0 +1,84 @@
+---
+// One to three phone screenshots, each in an image frame that fits a phone
+// screen's proportions, for the 'phones' and 'spotlight' layouts (see
+// ProjectFrameLayout in src/data/projects.ts). One screen is shown large and
+// centered; two sit side by side from 40rem; three sit across from 64rem, two
+// plus one centered between 40 and 64rem, and one per row below 40rem, so every
+// screen stays large enough to read. The frames open the page's image viewer,
+// like every other frame.
+import ProjectImageFrame from './ProjectImageFrame.astro';
+import type { ProjectImage } from '../data/projects';
+
+interface Props {
+	/** The project's whole image list. */
+	images: ProjectImage[];
+	/** Positions in `images` to frame here, from 1. */
+	positions: number[];
+	headingLevel?: 2 | 3 | 4;
+}
+
+const { images, positions, headingLevel } = Astro.props;
+---
+
+<div class="phones" data-count={positions.length}>
+	{
+		positions.map((position) => (
+			<ProjectImageFrame image={images[position - 1]} position={position} headingLevel={headingLevel} shape="phone" />
+		))
+	}
+</div>
+
+<style>
+	.phones {
+		--phones-gap: var(--space-6);
+		display: grid;
+		grid-template-columns: minmax(0, 22rem);
+		justify-content: center;
+		gap: var(--phones-gap);
+	}
+
+	@media (min-width: 48rem) {
+		.phones {
+			--phones-gap: var(--space-10);
+		}
+	}
+
+	/* One screen: shown large, centered. */
+	.phones[data-count='1'] {
+		grid-template-columns: minmax(0, 26rem);
+	}
+
+	@media (min-width: 40rem) {
+		/* Two: side by side, in a narrower column so each stays phone-sized. */
+		.phones[data-count='2'],
+		.phones[data-count='3'] {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			justify-content: stretch;
+		}
+
+		.phones[data-count='2'] {
+			max-width: 52rem;
+			margin-inline: auto;
+		}
+
+		/* Three, below 64rem: two, then the third centered at the same width. */
+		.phones[data-count='3'] > :global(:last-child) {
+			grid-column: 1 / -1;
+			justify-self: center;
+			width: calc((100% - var(--phones-gap)) / 2);
+		}
+	}
+
+	/* Three across the content width. */
+	@media (min-width: 64rem) {
+		.phones[data-count='3'] {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+
+		.phones[data-count='3'] > :global(:last-child) {
+			grid-column: auto;
+			justify-self: stretch;
+			width: auto;
+		}
+	}
+</style>

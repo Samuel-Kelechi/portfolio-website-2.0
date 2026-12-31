@@ -1,12 +1,15 @@
 ---
 // Project detail page, shared by every entry in src/data/projects.ts. Later
-// sections go after the summary.
+// sections go after the summary. A project with a `caseStudy` frames only its
+// leading images above the information columns; the case study after the summary
+// frames the rest, and both share the one image viewer.
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Header from '../../components/Header.astro';
 import ProjectIntro from '../../components/ProjectIntro.astro';
 import ProjectImages from '../../components/ProjectImages.astro';
 import ProjectHighlights from '../../components/ProjectHighlights.astro';
 import ProjectSummary from '../../components/ProjectSummary.astro';
+import ProjectCaseStudy from '../../components/ProjectCaseStudy.astro';
 import Footer from '../../components/Footer.astro';
 import { projects, type Project } from '../../data/projects';
 
@@ -19,7 +22,19 @@ interface Props {
 }
 
 const { project } = Astro.props;
-const { name, description, isPlaceholder } = project;
+const { name, description, isPlaceholder, images, caseStudy } = project;
+
+// The case study's screenshots must continue the image order without gaps, so
+// the frame numbers and the viewer's order agree. Fail the build otherwise.
+const caseImages = caseStudy?.chapters.flatMap((chapter) => chapter.decisions.flatMap((decision) => decision.images)) ?? [];
+const leadFrames = images.length - caseImages.length;
+caseImages.forEach((position, index) => {
+	if (position !== leadFrames + index + 1) {
+		throw new Error(
+			`${project.slug}: case study images must be ${leadFrames + 1} to ${images.length} in order; found ${caseImages.join(', ')}`,
+		);
+	}
+});
 ---
 
 <BaseLayout
@@ -31,9 +46,10 @@ const { name, description, isPlaceholder } = project;
 	<Header />
 	<main id="main">
 		<ProjectIntro project={project} />
-		<ProjectImages project={project} />
+		<ProjectImages project={project} frames={leadFrames} />
 		<ProjectHighlights project={project} />
 		<ProjectSummary project={project} />
+		{caseStudy && <ProjectCaseStudy project={project} />}
 	</main>
 	<Footer />
 </BaseLayout>

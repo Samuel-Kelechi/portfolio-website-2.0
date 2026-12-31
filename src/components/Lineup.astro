@@ -43,10 +43,10 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 											)}
 										</div>
 										<div class="card-body">
-											<div class="card-logo" aria-hidden="true">
+											<div class="card-logo" aria-hidden="true" style={project.logo?.background && `background: ${project.logo.background}`}>
 												{!project.logo ? (
 													<span class="label">Logo</span>
-												) : project.accent ? (
+												) : project.accent && !project.logo.background ? (
 													<span class="card-logo-art" style={`--logo: url('${project.logo.src}')`} />
 												) : (
 													<ProjectLogo project={project} />
@@ -113,15 +113,14 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 		background: var(--line);
 	}
 
-	@media (min-width: 40rem) {
+	/*
+	 * Each group holds three projects, so from 48rem its cards share the row in
+	 * three equal columns, edge to edge between the side borders. Below that they
+	 * stack: two columns would leave a gap beside the third card.
+	 */
+	@media (min-width: 48rem) {
 		.lineup-grid {
-			grid-template-columns: repeat(2, 1fr);
-		}
-	}
-
-	@media (min-width: 64rem) {
-		.lineup-grid {
-			grid-template-columns: repeat(4, 1fr);
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 	}
 
@@ -242,7 +241,8 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 	}
 
 	/* On a project's own color, the logo's shape is drawn in its darker shade. The
-	   image file is only a mask, so it needs a transparent background. */
+	   image file is only a mask, so it needs a transparent background. A logo with
+	   its own tile color is shown as it is, on that color. */
 	.card-logo-art {
 		width: var(--space-12);
 		height: var(--space-12);
@@ -281,8 +281,8 @@ const groups: { id: string; type: ProjectType; title: string }[] = [
 	.card-tag {
 		padding: 1px calc(var(--space) * 1.5);
 		border: var(--border);
-		background: var(--bg-sunken);
-		color: var(--project-text, var(--muted));
+		background: var(--project-tag-bg, var(--bg-sunken));
+		color: var(--project-tag-text, var(--project-text, var(--muted)));
 		font-family: var(--font-mono);
 		font-size: 0.625rem;
 		font-weight: 500;

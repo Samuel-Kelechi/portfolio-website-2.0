@@ -109,9 +109,14 @@ const chipGroups = [
 											set:html={icons[icon]}
 										/>
 										{href ? (
-											<a class="cv-link" href={href}>
+											<a
+												class="cv-link"
+												href={href}
+												{...(href.startsWith('https://') && { target: '_blank', rel: 'noopener noreferrer' })}
+											>
 												{label}
 												{text}
+												{href.startsWith('https://') && <span class="visually-hidden"> (opens in a new tab)</span>}
 											</a>
 										) : (
 											<span>

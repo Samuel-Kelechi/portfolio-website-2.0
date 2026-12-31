@@ -1,7 +1,6 @@
 ---
 import Button from './Button.astro';
 import HeroInsight from './HeroInsight.astro';
-import ProjectStrip from './ProjectStrip.astro';
 ---
 
 <section class="hero" id="home" aria-labelledby="hero-title">
@@ -19,27 +18,24 @@ import ProjectStrip from './ProjectStrip.astro';
 			<HeroInsight />
 		</div>
 	</div>
-	<!-- TEMPORARY placeholder project previews. -->
-	<ProjectStrip label="Project previews (placeholders)" />
 </section>
 
 <style>
-	/* Hero content centered in the available height, with the project strip below. */
+	/*
+	 * The headline, supporting copy, buttons, and insight are one group, centered
+	 * both ways in the viewport height left below the sticky header. Equal padding
+	 * above and below keeps it clear of the edges when the content is taller than
+	 * that space (short or narrow screens), and the section then grows with it.
+	 */
 	.hero {
 		position: relative;
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
-		gap: var(--space-14);
-		min-height: calc(100svh - var(--nav-height));
+		/* The header is --nav-height plus its 1px bottom border. */
+		min-height: calc(100svh - var(--nav-height) - var(--border-width));
 		scroll-margin-top: var(--nav-height);
 		padding-block: var(--space-10);
-	}
-
-	@media (min-width: 48rem) {
-		.hero {
-			gap: var(--space-20);
-		}
 	}
 
 	.hero-inner {

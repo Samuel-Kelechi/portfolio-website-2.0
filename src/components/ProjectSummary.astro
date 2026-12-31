@@ -1,6 +1,7 @@
 ---
 // Short version of a project: a lead line beside four entries. The headings and
-// their order are the same on every project, so they live here; the paragraphs
+// their order are the same on every project, so they live here, except that a
+// project's `whatWeBuiltHeading` can retitle "What we built"; the paragraphs
 // come from `summary` in src/data/projects.ts.
 import type { Project } from '../data/projects';
 
@@ -12,7 +13,7 @@ const { summary } = Astro.props.project;
 
 const entries = [
 	{ heading: 'The problem', text: summary.problem },
-	{ heading: 'What we built', text: summary.whatWeBuilt },
+	{ heading: summary.whatWeBuiltHeading ?? 'What we built', text: summary.whatWeBuilt },
 	{ heading: 'My part', text: summary.myPart },
 	{ heading: 'The result', text: summary.result },
 ];
