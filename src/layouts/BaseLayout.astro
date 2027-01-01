@@ -33,8 +33,12 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site).href : canonic
 		{description && <meta name="description" content={description} />}
 		{noindex && <meta name="robots" content="noindex, nofollow" />}
 		<link rel="canonical" href={canonical} />
+		<!-- SK monogram icons (see docs/TECHNICAL_ARCHITECTURE.md, Favicons). The ICO is for
+		     browsers without SVG icon support; sizes="32x32" lets the others prefer the SVG. -->
+		<link rel="icon" href="/favicon.ico" sizes="32x32" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<link rel="manifest" href="/site.webmanifest" />
 		<title>{title}</title>
 		<!-- Apply a saved theme before the page renders, to avoid a flash of the wrong theme. -->
 		<script is:inline>

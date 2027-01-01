@@ -40,7 +40,7 @@ Update this table as setup steps are completed and verified.
 ## Provisional structure
 
 These paths exist so far:
-- `public/`: default favicons, `fonts/` with the self-hosted fonts and their licenses, and `images/` with the user's portrait
+- `public/`: the SK monogram icons and web manifest (see [Favicons](#favicons)), `fonts/` with the self-hosted fonts and their licenses, and `images/` with the user's portrait
 - `src/pages/design-preview.astro`: a temporary page for reviewing the foundation, marked `noindex`. Remove it before launch.
 - `src/layouts/BaseLayout.astro`: the shared page shell. The `textured` option adds the surface texture, and the homepage uses it.
 - `src/components/`: `Header.astro` (name wordmark, navigation, Work menu, Lagos clock, theme toggle, mobile menu), `Hero.astro`, `HeroInsight.astro` (the rotating fact or quote below the hero buttons), and `Button.astro`
@@ -211,6 +211,12 @@ Image files keep their folders (`public/images/projects/project-01/` and so on);
 - The PDF is committed in `public/`, so hosts without a browser serve the committed copy. `scripts/cv-pdf.hash` is a fingerprint of the files the CV is built from (`resume.astro`, `cv.ts`, `contact.ts`, `BaseLayout.astro`, `src/styles/`, `public/fonts/`, and the script). If it matches, nothing is printed. If not, the PDF is printed again, or, with no browser, the build fails so an outdated PDF isn't deployed (`CV_PDF_ALLOW_STALE=1` lets it through). After editing the CV, run `npm run build` locally and commit the PDF and the hash with the change.
 - `npm run cv:pdf` prints it again after a build, whatever the hash.
 - Netlify: the build settings haven't been verified (see above). If the build command is `npm run build`, the check runs there; if it's `astro build`, the committed PDF is deployed without the check.
+
+## Favicons
+
+- Files in `public/`: `favicon.svg` (the main icon), `favicon.ico` (16, 32, and 48 px PNGs, for browsers without SVG icons), `apple-touch-icon.png` (180 px, for iOS home screens), and `icon-192.png` and `icon-512.png`, listed in `site.webmanifest` (name "Samuel Kelechi", `display: browser`, theme and background `#f2f1ee`) for Android home screens. `BaseLayout.astro` links them on every page; the ICO's `sizes="32x32"` lets browsers that support SVG icons prefer the SVG.
+- The monogram is Archivo's own letter outlines (weight 800, width 100), so it doesn't depend on a font loading. No generator script is committed. The files were made once (2026-12-31) with the font libraries already installed with Astro (`fontkitten` for the outlines, `sharp` for the PNGs), and the ICO was assembled by hand. To change the mark, regenerate every file from the same outlines, using the settings in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) (Favicon).
+- `BaseLayout.astro` is part of the CV PDF fingerprint, so editing these links prints the CV again (see [CV PDF](#cv-pdf)).
 
 ## Principles
 
